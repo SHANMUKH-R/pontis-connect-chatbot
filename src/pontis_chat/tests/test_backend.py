@@ -111,7 +111,12 @@ def test_session_history_redaction_and_delete(backend, monkeypatch):
     assert client.get(path + "/messages", headers=headers).status_code == 404
     with app.state.database_engine.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM messages")) == 0
-        assert connection.scalar(text("SELECT count(*) FROM question_log")) == 0
+        retained_logs = connection.execute(
+            text("SELECT session_id, question FROM question_log ORDER BY id")
+        ).all()
+        assert len(retained_logs) == 2
+        assert all(row.session_id is None for row in retained_logs)
+        assert "person@example.org" not in str(retained_logs)
 
 
 def test_chat_shape_and_twentieth_request_refused(backend):

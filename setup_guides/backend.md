@@ -42,8 +42,9 @@ with the agent owner.
 4. `GET /sessions/{id}/messages?after_id=0&limit=100` returns an ordered array of
    `{id, role, content, response, created_at}`. The user row has a null response;
    the assistant row has the redacted chat response. Paginate using the last id.
-5. `DELETE /sessions/{id}` returns 204 and cascades to messages, question logs,
-   token usage, and uploads. Unknown ids and invalid tokens both return 404.
+5. `DELETE /sessions/{id}` returns 204 and cascades to messages and uploads.
+   Redacted question logs remain for reporting with `session_id` set to `NULL`;
+   associated token usage is retained. Unknown ids and invalid tokens both return 404.
 
 Concurrent sends or deletes for the same session return 409 while a write is in
 progress. Retry after it finishes. Model calls hold a connection and transaction
@@ -70,6 +71,11 @@ Use Uvicorn's `--forwarded-allow-ips` only with the actual trusted ingress proxy
 addresses. The application uses the resolved ASGI peer address, not arbitrary
 forwarded headers. With no trusted ingress configured, proxy users share one
 budget. Never use `*` on a service directly reachable from the internet.
+Set `--forwarded-allow-ips` or `FORWARDED_ALLOW_IPS` to the selected host's
+trusted proxy addresses before deployment. Verify independent minute limits with
+two devices on different public networks: after device A exhausts its limit,
+device B must still have its own allowance. Host selection and this verification
+remain pending. See the [hosted proxy checklist](../../../setup_guides/backend_testing.md#hosted-proxy-configuration-and-two-device-rate-limit-check).
 
 ## Deployment preparation
 

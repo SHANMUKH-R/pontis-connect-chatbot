@@ -152,7 +152,7 @@ src/pontis_chat/
 - `uploads`
 - `request_budget`
 
-Alembic also maintains `alembic_version`. You can rerun `upgrade head`; already-applied revisions are not applied twice.
+Alembic also maintains `alembic_version`. You can rerun `upgrade head`; already-applied revisions are not applied twice. If you applied `0001_backend` before the PR changed question-log deletion to `SET NULL`, rerunning `upgrade head` will not change that existing foreign key. Use a fresh development database/schema to verify the revised initial migration, or explicitly alter the existing constraint to `ON DELETE SET NULL` before testing deletion. Do not downgrade a database containing data you need.
 
 ## 6. Start FastAPI
 
@@ -289,7 +289,7 @@ curl -i "http://127.0.0.1:8000/sessions/$SESSION_ID/messages" \
   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-Expected: **204** for deletion, followed by **404** for retrieval. Session deletion cascades to its messages, question logs, token-usage records, and upload records. The automated integration test checks message and log deletion.
+Expected: **204** for deletion, followed by **404** for retrieval. Session deletion removes its messages and upload records. Redacted question logs remain available for the "what members ask" report, with `session_id` set to `NULL`; their associated token-usage records are also retained. The automated integration test checks message deletion, log retention, and cleared session references.
 
 ## 9. Test the per-IP limit without model calls
 
@@ -354,7 +354,7 @@ The second command runs the **full suite**, including the backend integration te
 - Session creation and authorized access.
 - Earlier user questions passed as follow-up history.
 - Redacted stored content and database question logging.
-- Session deletion removing messages and question logs.
+- Session deletion removing messages while retaining redacted question logs with null session references.
 - The unchanged `/chat` response fields.
 - Refusal of the 20th request in a minute.
 - A daily budget shared across IPs.
@@ -393,6 +393,28 @@ curl -i -X OPTIONS http://127.0.0.1:8000/chat \
 ```
 
 Expected: `Access-Control-Allow-Origin: https://shanmukh-r.github.io`. This verifies CORS configuration, not public deployment or browser connectivity to a hosted backend.
+
+### Hosted proxy configuration and two-device rate-limit check
+
+Before the hosted demo, configure Uvicorn to trust the selected host's actual ingress proxy addresses so the limiter receives each visitor's client IP. Set `FORWARDED_ALLOW_IPS` in the host's process environment, or supply the corresponding CLI option:
+
+```sh
+uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers \
+  --forwarded-allow-ips="<host-documented-proxy-IP-or-CIDR>"
+```
+
+Replace the placeholder with the proxy address/range documented by the chosen host. Do not use a visitor's IP or trust arbitrary forwarded headers. Avoid `*` on a directly reachable service. This deployment setting remains pending until a host is selected; no trusted proxy value has been configured yet.
+
+- [ ] Confirm the host forwards the original client IP and restricts direct access appropriately.
+- [ ] Configure the trusted proxy value and restart the hosted backend.
+- [ ] Use two devices on **different public networks**, such as a laptop on Wi-Fi and a phone on cellular. Devices sharing Wi-Fi/NAT may legitimately share one IP budget.
+- [ ] Wait at least 60 seconds after earlier requests and ensure the shared daily budget has capacity.
+- [ ] On device A, send 20 session-creation requests to the hosted `/sessions` endpoint: expect 19 responses with **201**, then **429** with `Retry-After`.
+- [ ] While device A is limited, send requests from device B: its first 19 should still return **201**, and its 20th should return **429**.
+- [ ] Delete the created sessions using their returned tokens. The script in section 9 can be reused on each device by replacing its `base_url` with the hosted HTTPS URL; it cleans up its sessions automatically.
+- [ ] Record the host, configured proxy range, and observed results in the deployment PR. If device B is immediately limited, inspect proxy configuration before the demo.
+
+The daily request cap remains intentionally shared across devices. A local `TestClient` or a manually supplied `X-Forwarded-For` header does not verify the real hosting proxy path.
 
 ## 12. Troubleshooting and shutdown
 

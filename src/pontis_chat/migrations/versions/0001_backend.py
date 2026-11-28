@@ -30,7 +30,7 @@ def upgrade():
     op.execute("""
         CREATE TABLE question_log (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-            session_id uuid REFERENCES sessions(id) ON DELETE CASCADE,
+            session_id uuid REFERENCES sessions(id) ON DELETE SET NULL,
             time timestamptz NOT NULL,
             question text NOT NULL,
             topic text,
