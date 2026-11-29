@@ -140,8 +140,11 @@ def send_message(
                 ).all()
             )
         )
+        # The service gets the question as typed (see routes/chat); only the stored copy is redacted.
+        reply = PersistentChatService(service, db, session_id).answer(
+            body.question, history
+        )
         question = redact_pii(body.question)[0]
-        reply = PersistentChatService(service, db, session_id).answer(question, history)
         result = ChatResponse(**vars(reply))
 
         # Redact every string in the stored response, including metadata. Do not
