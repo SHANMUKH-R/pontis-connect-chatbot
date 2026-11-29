@@ -265,3 +265,23 @@ def test_ordinary_log_does_not_store_answers_or_passages(kb, settings):
 
     record = json.loads(Path(settings.question_log_path).read_text())
     assert "answer" not in record and "evidence" not in record
+
+
+def test_tokens_from_every_model_call_are_added_up(kb, settings):
+    first = turn(tool_use("search_site_content", query="recycling program eligibility"))
+    first.usage = SimpleNamespace(input_tokens=900, output_tokens=40)
+    second = turn(
+        tool_use("record_question_topic", topic="programs", answerable=True),
+        tool_use("submit_answer", answer="Any member can join.", reply_type="answer", source_urls=[RECYCLING]),
+    )
+    second.usage = SimpleNamespace(input_tokens=1500, output_tokens=120)
+
+    reply = ChatService(kb, settings, FakeClient(first, second)).answer("Who can join the recycling program?")
+
+    assert (reply.input_tokens, reply.output_tokens) == (2400, 160)
+
+
+def test_a_reply_without_a_model_call_reports_no_tokens(kb, settings):
+    reply = ChatService(kb, settings, client=None).answer("recycling program")
+
+    assert (reply.input_tokens, reply.output_tokens) == (0, 0)

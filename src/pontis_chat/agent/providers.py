@@ -90,7 +90,12 @@ def to_anthropic_response(completion: Any) -> SimpleNamespace:
         stop_reason = "max_tokens"
     else:
         stop_reason = "tool_use" if choice.message.tool_calls else "end_turn"
-    return SimpleNamespace(content=blocks, stop_reason=stop_reason)
+    reported = getattr(completion, "usage", None)
+    usage = SimpleNamespace(
+        input_tokens=getattr(reported, "prompt_tokens", 0) or 0,
+        output_tokens=getattr(reported, "completion_tokens", 0) or 0,
+    )
+    return SimpleNamespace(content=blocks, stop_reason=stop_reason, usage=usage)
 
 
 class OpenAICompatibleClient:

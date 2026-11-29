@@ -20,6 +20,9 @@ services:
         sync: false
       - key: ORG_NAME
         sync: false
+      # Staff password for /report (16 characters or more). The report stays off until it is set.
+      - key: REPORT_TOKEN
+        sync: false
       # The GitHub Pages copy of the site calls this backend from a browser.
       - key: CORS_ALLOWED_ORIGINS
         value: https://shanmukh-r.github.io

@@ -24,14 +24,26 @@ class PersistentChatService(ChatService):
         if self.settings.log_evidence:
             super()._log(question, ctx, reply)
         # Always redact stored content, including when evaluation disables guardrails.
+        # One statement writes the log row and, only when a model was called, its token usage.
+        # A reply that used no model stores no usage row instead of a row of zeros.
         self.db.execute(
             text("""
-                INSERT INTO question_log
-                    (session_id, time, question, topic, answerable, status, mode, flags, sources)
-                VALUES (:session_id, :time, :question, :topic, :answerable, :status, :mode,
-                        CAST(:flags AS jsonb), CAST(:sources AS jsonb))
+                WITH logged AS (
+                    INSERT INTO question_log
+                        (session_id, time, question, topic, answerable, status, mode, flags, sources)
+                    VALUES (:session_id, :time, :question, :topic, :answerable, :status, :mode,
+                            CAST(:flags AS jsonb), CAST(:sources AS jsonb))
+                    RETURNING id
+                )
+                INSERT INTO token_usage (question_log_id, input_tokens, output_tokens, model)
+                SELECT id, CAST(:input_tokens AS bigint), CAST(:output_tokens AS bigint), :model
+                FROM logged
+                WHERE CAST(:input_tokens AS bigint) + CAST(:output_tokens AS bigint) > 0
             """),
             {
+                "input_tokens": reply.input_tokens,
+                "output_tokens": reply.output_tokens,
+                "model": self.settings.model_name,
                 "session_id": self.session_id,
                 "time": datetime.now(UTC),
                 "question": redact_pii(question)[0],

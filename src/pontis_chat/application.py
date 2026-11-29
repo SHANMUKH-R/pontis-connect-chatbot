@@ -12,6 +12,7 @@ from pontis_chat.appconfig import AppConfig
 from pontis_chat.backend.database import database_engine
 from pontis_chat.dependency_injectors import initialize_app_config
 from pontis_chat.routes.chat import router as chat_router
+from pontis_chat.routes.report import router as report_router
 from pontis_chat.routes.sessions import router as sessions_router
 from pontis_chat.routes.site import router as site_router
 from pontis_chat.routes.test_app import router as test_app_router
@@ -62,6 +63,7 @@ def create_app(
     application.include_router(test_app_router)
     application.include_router(chat_router)
     application.include_router(sessions_router)
+    application.include_router(report_router)
     application.include_router(site_router)
     return application
 

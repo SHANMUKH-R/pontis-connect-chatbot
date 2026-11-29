@@ -183,6 +183,7 @@ The agent with the live model (Claude Haiku 5.5), all 334 questions, scored by `
 | Messages with personal data sent to the model unredacted | 0 of 4 | 4 of 4 |
 | Flagged critical by the scorer | 4 | 5 |
 | Response time, median / 90th / 95th percentile (measured on one laptop, not the hosted app) | 3.0 s / 4.2 s / 4.7 s | 3.2 s / 4.4 s / 5.1 s |
+| Model usage per question (6 live questions, a small sample) | 11,251 tokens read, 523 written: about $1.39 per 1,000 questions at the model's list price of $0.10 / $0.50 per million tokens | not measured |
 
 What these show:
 
@@ -292,4 +293,4 @@ instructions planted for the assistant. Each arm adds one layer: **bare** (tools
 5. The instruction-pattern and crisis-pattern lists are English only.
 6. Per-visitor rate limits do not work behind a hosting proxy until the trusted proxy setting is
    configured; the hosted app uses one shared per-minute limit and a daily cap instead.
-7. Turn the question log into the report: top topics, unanswered questions, suggested website changes.
+7. The staff report at `/report` lists topics and unanswered questions; it does not yet suggest website changes.
