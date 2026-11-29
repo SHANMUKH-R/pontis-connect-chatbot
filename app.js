@@ -96,7 +96,10 @@ const chatNotConnected = {
   sources: [],
   status: 'unavailable'
 };
-const chatRequestTimeoutMs = 45000;
+// A free host puts an idle backend to sleep and takes about a minute to wake it. Start waking it
+// as the page loads, and give the first question long enough to outlast that wake-up.
+if (chatApiBase) fetch(`${chatApiBase}/health`, { mode: 'no-cors' }).catch(() => {});
+const chatRequestTimeoutMs = 90000;
 // Sources may link to the organization's site and to the document hosts its reports and newsletters use.
 const chatSourceHosts = ['connectgovs.org', 'drive.google.com', 'docs.google.com', 'eepurl.com', 'mailchi.mp'];
 

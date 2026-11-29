@@ -35,6 +35,9 @@ docs/            team contract, client prep, scope doc, meeting notes
 data/            datasets (gitignored — see .gitignore; respect NDA)
 notebooks/       exploration
 src/             project code
+setup_guides/    backend setup, testing and deployment guides
+skills/          skill folder: step-by-step instructions for maintaining the chatbot
+render.yaml      hosting blueprint for the backend (database is on Supabase)
 ```
 
 ## Deliverables (TP1 — due Oct 2, 5pm · Canvas closes Oct 6, 5pm)

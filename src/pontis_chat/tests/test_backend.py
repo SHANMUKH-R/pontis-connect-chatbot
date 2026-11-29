@@ -174,3 +174,74 @@ def test_session_message_reports_redaction_and_stores_no_personal_data(backend):
         stored = connection.execute(text("SELECT content FROM messages")).all()
         logged = connection.execute(text("SELECT question FROM question_log")).all()
     assert "person@example.org" not in str(stored) + str(logged)
+
+
+def test_knowledge_base_round_trips_through_the_database(backend, tmp_path):
+    from pontis_chat.backend import kb_store
+
+    _, app, _ = backend
+    engine = app.state.database_engine
+    source, restored = tmp_path / "source", tmp_path / "restored"
+    (source / "programs" / "originals").mkdir(parents=True)
+    page = '---\ntitle: "Recycling"\nurl: "https://example.org/recycling/"\ntype: "page"\n---\n\n# Recycling\n\nMembers share a contract.\n'
+    (source / "programs" / "recycling.md").write_text(page)
+    (source / "programs" / "originals" / "raw.md").write_text(
+        "not part of the knowledge base"
+    )
+    (source / "00_README.md").write_text("not part of the knowledge base")
+
+    assert kb_store.push(engine, source) == 1
+    assert kb_store.pull(engine, restored) == 1
+
+    assert (restored / "programs" / "recycling.md").read_text() == page
+    assert len(KnowledgeBase.from_directory(restored).chunks) == len(
+        KnowledgeBase.from_directory(source).chunks
+    )
+
+
+def test_an_empty_directory_does_not_wipe_the_stored_knowledge_base(backend, tmp_path):
+    from pontis_chat.backend import kb_store
+
+    _, app, _ = backend
+    engine = app.state.database_engine
+    (tmp_path / "source").mkdir()
+    (tmp_path / "source" / "page.md").write_text("# Page\n\nText.\n")
+    (tmp_path / "empty").mkdir()
+    kb_store.push(engine, tmp_path / "source")
+
+    with pytest.raises(ValueError):
+        kb_store.push(engine, tmp_path / "empty")
+
+    assert kb_store.pull(engine, tmp_path / "restored") == 1
+
+
+def test_a_stored_path_cannot_leave_the_target_directory(backend, tmp_path):
+    from pontis_chat.backend import kb_store
+
+    _, app, _ = backend
+    engine = app.state.database_engine
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO kb_files (path, content) VALUES ('../outside.md', 'x')")
+        )
+
+    with pytest.raises(ValueError):
+        kb_store.pull(engine, tmp_path / "restored")
+
+    assert not (tmp_path / "outside.md").exists()
+
+
+def test_every_table_is_closed_to_the_automatic_web_api(backend):
+    _, app, _ = backend
+    with app.state.database_engine.connect() as connection:
+        open_tables = connection.scalars(
+            text("""
+                SELECT c.relname FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = current_schema() AND c.relkind = 'r'
+                  AND NOT c.relrowsecurity
+            """)
+        ).all()
+
+    # A hosted Postgres with an automatic web API exposes any table that has no row level security.
+    assert open_tables == []

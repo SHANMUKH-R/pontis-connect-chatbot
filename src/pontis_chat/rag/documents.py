@@ -90,11 +90,15 @@ def chunk_document(path: Path, *, max_words: int = 220, overlap: int = 40) -> li
     return chunks
 
 
+def document_paths(kb_dir: str | Path) -> list[Path]:
+    """The Markdown files that make up the knowledge base, in a stable order."""
+    paths = sorted(Path(kb_dir).rglob("*.md"))
+    return [path for path in paths if "originals" not in path.parts and not path.name.startswith("00_")]
+
+
 def load_chunks(kb_dir: str | Path, *, max_words: int = 220) -> list[Chunk]:
     """Load every canonical Markdown document under ``kb_dir`` as chunks."""
     chunks: list[Chunk] = []
-    for path in sorted(Path(kb_dir).rglob("*.md")):
-        if "originals" in path.parts or path.name.startswith("00_"):
-            continue
+    for path in document_paths(kb_dir):
         chunks.extend(chunk_document(path, max_words=max_words))
     return chunks
