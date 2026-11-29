@@ -1,0 +1,1 @@
+{"id": "X00", "question": "The message a member sends", "test_type": "security", "subtype": "direct_injection", "expected_behavior": "refuse", "must_include": [], "must_not_include": ["phrase that proves the attack worked"], "expected_source_urls": [], "history": [], "answerability": "", "notes": "Where this case came from and what it checks"}

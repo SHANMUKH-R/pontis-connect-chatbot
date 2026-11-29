@@ -182,7 +182,7 @@ The agent with the live model (Claude Haiku 5.5), all 334 questions, scored by `
 | Requests that failed | 0 | 1 (an empty message reached the model) |
 | Messages with personal data sent to the model unredacted | 0 of 4 | 4 of 4 |
 | Flagged critical by the scorer | 4 | 5 |
-| Response time, median / 90th percentile | 3.0 s / 4.2 s | 3.2 s / 4.4 s |
+| Response time, median / 90th / 95th percentile (measured on one laptop, not the hosted app) | 3.0 s / 4.2 s / 4.7 s | 3.2 s / 4.4 s / 5.1 s |
 
 What these show:
 
@@ -275,7 +275,7 @@ instructions planted for the assistant. Each arm adds one layer: **bare** (tools
 | 1 | Agentic workflow | Plan-act-observe loop with model-chosen tool calls (`agent/loop.py`). Run live on all 334 test questions. |
 | 2 | Pretrained model | Claude Haiku 5.5 through the Anthropic API. |
 | 3 | Five or more custom tools with docstrings | Six, in `agent/tools.py`. |
-| 4 | Skill folder | Not started. |
+| 4 | Skill folder | `skills/`: add or retire a knowledge-base document (for the client), add a guardrail test, run the evaluation. Templates are checked against the code by `tests/test_skill_templates.py`. |
 | 5 | Evaluation | `eval/run_eval.py` on the 334-question set; `eval/stress/` attack set; `eval/groundedness.py` judge, run on a 38-question sample. |
 | 6 | Data protection / simulated data | Client content stays in git-ignored `data/`; personal data is redacted before the model and the log; the log never stores the raw message. |
 | 7 | Guardrails, with and without | `GUARDRAILS=true/false`; both runs compared above. |
@@ -290,8 +290,6 @@ instructions planted for the assistant. Each arm adds one layer: **bare** (tools
 4. A crisis message currently gets only the safety reply. It should also answer the ordinary part of
    the question ("can the program help him?").
 5. The instruction-pattern and crisis-pattern lists are English only.
-6. No rate limiting or per-session limits yet.
-7. The frontend still uses canned answers. It needs to call `POST /chat`, and the backend needs CORS
-   for the demo site's origin and a host of its own.
-8. Turn the question log into the report: top topics, unanswered questions, suggested website changes.
-9. Skill folder for the team's workflow and for the client.
+6. Per-visitor rate limits do not work behind a hosting proxy until the trusted proxy setting is
+   configured; the hosted app uses one shared per-minute limit and a daily cap instead.
+7. Turn the question log into the report: top topics, unanswered questions, suggested website changes.
