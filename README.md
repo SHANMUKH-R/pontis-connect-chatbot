@@ -72,7 +72,6 @@ src/pontis_chat/
 ├── Dockerfile                  # Backend image; build from repository root
 ├── Dockerfile.dockerignore     # Image build context exclusions
 ├── .env.example                # Placeholder configuration
-├── docs/backend.md             # Setup and deployment instructions
 ├── tests/test_backend.py       # Opt-in Postgres integration checks
 ├── dependency_injectors.py      # Startup initializer and AppConfigDep alias
 ├── appconfig/
@@ -142,4 +141,4 @@ uv run pytest -q
 
 Backend integration tests use a disposable schema in the Postgres database named by
 `BACKEND_TEST_DATABASE_URL`; they skip when it is unset. No pgvector extension is
-needed for this schema. See [backend setup and deployment](src/pontis_chat/docs/backend.md).
+needed for this schema. See [backend setup and deployment](setup_guides/backend.md).

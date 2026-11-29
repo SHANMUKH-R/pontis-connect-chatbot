@@ -29,8 +29,10 @@ return 503, and their transaction rolls back.
 
 The database service subclasses `ChatService` outside the agent package and
 overrides only `_log`. The inherited `answer` method still handles the agent and
-guardrails. API calls no longer append JSONL. Direct uses of the original service
-(including evaluation scripts that instantiate it) retain their existing behavior.
+guardrails. API calls no longer append JSONL, with one exception: when
+`LOG_EVIDENCE=true` the original file log is written as well, because
+`eval/groundedness.py` reads each answer and its evidence from that file. Direct
+uses of the original service retain their existing behavior.
 This adapter depends on the existing `_log` hook; coordinate changes to that hook
 with the agent owner.
 
@@ -51,10 +53,15 @@ progress. Retry after it finishes. Model calls hold a connection and transaction
 for that session; the pool bounds concurrent database work. The current static
 frontend still uses `/chat`; session UI is not included.
 
-Incoming API questions/history and stored output strings use the existing PII
-redactor, even if guardrails are disabled for evaluation. Its coverage is the
-existing email, phone, and ID patterns; it is not a general anonymizer. Raw
-questions, bearer tokens and uploaded files are not logged by the new backend.
+Everything the backend stores (questions, session messages, responses, log rows)
+goes through the existing PII redactor, even if guardrails are disabled for
+evaluation. The routes pass the question to the service as typed: with
+`GUARDRAILS=true` the service's input check redacts it before the model sees it
+and reports `pii_redacted` in the response flags; with `GUARDRAILS=false` the
+model sees it unredacted, which the guardrails on/off comparison depends on. The
+redactor covers the existing email, phone, and ID patterns; it is not a general
+anonymizer. Raw questions, bearer tokens and uploaded files are not logged by the
+new backend.
 
 ## Request budgets
 
@@ -67,6 +74,11 @@ across replicas. Postgres locks make reservations atomic across workers/restarts
 Expired budget records are cleaned during reservations. IPs are stored as hashes,
 not raw addresses; hashes remain pseudonymous data.
 
+Raise both settings for evaluation runs. `eval/run_eval.py` sends questions back
+to back from one address and records a refused request as an error reply, which
+its scoring counts as a correct refusal, so a run at the default limits reports
+scores that are too high.
+
 Use Uvicorn's `--forwarded-allow-ips` only with the actual trusted ingress proxy
 addresses. The application uses the resolved ASGI peer address, not arbitrary
 forwarded headers. With no trusted ingress configured, proxy users share one
@@ -75,7 +87,7 @@ Set `--forwarded-allow-ips` or `FORWARDED_ALLOW_IPS` to the selected host's
 trusted proxy addresses before deployment. Verify independent minute limits with
 two devices on different public networks: after device A exhausts its limit,
 device B must still have its own allowance. Host selection and this verification
-remain pending. See the [hosted proxy checklist](../../../setup_guides/backend_testing.md#hosted-proxy-configuration-and-two-device-rate-limit-check).
+remain pending. See the [hosted proxy checklist](backend_testing.md#hosted-proxy-configuration-and-two-device-rate-limit-check).
 
 ## Deployment preparation
 

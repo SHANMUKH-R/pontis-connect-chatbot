@@ -7,7 +7,6 @@ from pontis_chat.agent.service import ChatService, get_chat_service
 from pontis_chat.backend.database import DatabaseDep
 from pontis_chat.backend.limits import enforce_limits
 from pontis_chat.backend.service import PersistentChatService
-from pontis_chat.guardrails.checks import redact_pii
 
 router = APIRouter(tags=["chat"])
 
@@ -37,10 +36,11 @@ class ChatResponse(BaseModel):
     "/chat", response_model=ChatResponse, dependencies=[Depends(enforce_limits)]
 )
 def chat(body: ChatRequest, service: ChatServiceDep, db: DatabaseDep) -> ChatResponse:
+    # The service gets the member's own words: its input guardrail does the redaction and reports
+    # it in the flags, and the guardrails-off evaluation arm has to see the question as typed.
+    # PersistentChatService redacts what it stores in both cases.
     with db.begin():
-        reply = PersistentChatService(service, db).answer(
-            redact_pii(body.question)[0], [redact_pii(turn)[0] for turn in body.history]
-        )
+        reply = PersistentChatService(service, db).answer(body.question, body.history)
     return ChatResponse(
         answer=reply.answer,
         sources=[Source(**source) for source in reply.sources],

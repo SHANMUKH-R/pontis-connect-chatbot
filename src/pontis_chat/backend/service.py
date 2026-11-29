@@ -19,6 +19,10 @@ class PersistentChatService(ChatService):
         self.session_id = session_id
 
     def _log(self, question: str, ctx: ToolContext, reply: ChatReply) -> None:
+        # Evaluation runs with LOG_EVIDENCE=true also need the answer and the passages the model
+        # was shown, which eval/groundedness.py reads from the file log.
+        if self.settings.log_evidence:
+            super()._log(question, ctx, reply)
         # Always redact stored content, including when evaluation disables guardrails.
         self.db.execute(
             text("""

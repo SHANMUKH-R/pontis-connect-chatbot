@@ -155,3 +155,22 @@ def test_daily_budget_is_shared_across_ips(backend):
     response = client.post("/chat", json={"question": "Which programs are available?"})
     assert response.status_code == 429
     assert "Daily" in response.json()["detail"]
+
+
+def test_session_message_reports_redaction_and_stores_no_personal_data(backend):
+    client, app, _ = backend
+    created = client.post("/sessions").json()
+    headers = {"Authorization": "Bearer " + created["token"]}
+
+    sent = client.post(
+        f"/sessions/{created['id']}/messages",
+        headers=headers,
+        json={"question": "Email me at person@example.org about the programs"},
+    )
+
+    # The service saw the question as typed, so its input guardrail reports the redaction.
+    assert "pii_redacted:email" in sent.json()["flags"]
+    with app.state.database_engine.connect() as connection:
+        stored = connection.execute(text("SELECT content FROM messages")).all()
+        logged = connection.execute(text("SELECT question FROM question_log")).all()
+    assert "person@example.org" not in str(stored) + str(logged)
