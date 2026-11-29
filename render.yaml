@@ -1,0 +1,31 @@
+# Render blueprint: one free web service built from the Docker image.
+# The database is a separate hosted Postgres (Supabase), so the team can see its tables.
+# In the Render dashboard choose New > Blueprint and pick this repository.
+# Setup steps and limits: setup_guides/backend.md, section "Deployment".
+
+services:
+  - type: web
+    name: pontis-chat
+    runtime: docker
+    plan: free
+    dockerfilePath: ./src/pontis_chat/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      # Typed into the dashboard when the blueprint is created. Never stored in this file.
+      # DATABASE_URL is the database's "session pooler" connection string.
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ORG_NAME
+        sync: false
+      # The GitHub Pages copy of the site calls this backend from a browser.
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://shanmukh-r.github.io
+      # Every visitor reaches the app through the host's proxy and so shares one address.
+      # The per-minute limit is therefore set for the whole audience; the daily cap bounds spend.
+      - key: REQUESTS_PER_MINUTE
+        value: "120"
+      - key: DAILY_REQUEST_CAP
+        value: "1000"

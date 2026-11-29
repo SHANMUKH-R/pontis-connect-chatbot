@@ -89,32 +89,97 @@ two devices on different public networks: after device A exhausts its limit,
 device B must still have its own allowance. Host selection and this verification
 remain pending. See the [hosted proxy checklist](backend_testing.md#hosted-proxy-configuration-and-two-device-rate-limit-check).
 
-## Deployment preparation
+## Deployment
 
 The Dockerfile packages only application and frontend files; `.env`, `data/` and
 client material are excluded. Build with `docker build -f src/pontis_chat/Dockerfile -t pontis-backend .`.
-The image serves on port 8000 as a non-root user. If the host requires another
-port, override the startup command with `uvicorn main:app --host 0.0.0.0 --port
-<assigned-port>`. Run `alembic -c src/pontis_chat/alembic.ini upgrade head` as a release command with the same
-database secrets before serving traffic.
+The container runs `src/pontis_chat/start.sh` as a non-root user. On every start it:
 
-Configure these in the hosting service's secret/environment settings:
+1. applies the database migrations (`alembic upgrade head`),
+2. writes the private knowledge base from the database to `KNOWLEDGE_BASE_DIR`
+   (`/tmp/knowledge_base` in the image),
+3. serves on `$PORT`, or 8000 when the host sets none.
 
-- `DATABASE_URL`: hosted Postgres connection string, with TLS as required by it.
-- `CORS_ALLOWED_ORIGINS=https://shanmukh-r.github.io`.
-- The chosen model credentials/settings from `src/pontis_chat/.env.example` and the agent docs.
-- `KNOWLEDGE_BASE_DIR`: a private read-only directory populated outside Git.
-- The request budgets above.
+If the database cannot be reached, the container stops instead of serving a
+chatbot that cannot answer.
 
-Agree on the private knowledge-base delivery mechanism with the agent owner
-before deployment. A host-provided private volume must be readable by UID 10001.
-Do not include documents in a public image or Git repository. No host has been
-provisioned and no knowledge base has been uploaded by this implementation.
+### Hosted database (Supabase)
 
-After obtaining a working HTTPS backend URL, set the existing `chat-api-base`
-meta tag in `index.html` to that URL and publish the frontend. It remains empty
-until then so the backend-served site continues to use its own origin. Verify
-a cited answer from GitHub Pages and the rate limit against the deployed host.
+The hosted app uses a Postgres database on Supabase, so every teammate invited to the
+project can open the Table Editor in a browser and watch `question_log`, `sessions`
+and `messages` fill as people use the chatbot. Supabase hosts only the database; the
+app itself runs on Render (next section).
+
+1. Create a project at supabase.com. Choose a database password made of letters and
+   digits only, so it needs no escaping in a connection string. Invite teammates from
+   the organization's team settings.
+2. In the project, open **Connect** and copy the **Session pooler** connection string
+   (host ending in `pooler.supabase.com`, port 5432) and put the password in it. Do not
+   use the transaction pooler on port 6543: it does not support prepared statements,
+   which the database driver uses. The direct connection needs IPv6.
+3. From a machine that has the private documents, create the tables and upload the
+   knowledge base:
+
+   ```sh
+   DATABASE_URL='<session pooler connection string>' uv run alembic -c src/pontis_chat/alembic.ini upgrade head
+   DATABASE_URL='<session pooler connection string>' uv run python -m pontis_chat.backend.kb_store push
+   ```
+
+The connection string contains the database password. Keep it out of Git, chat and
+screenshots.
+
+Supabase also publishes every table in the public schema through an automatic web API.
+Migration `0003_row_level_security` enables row level security on all tables with no
+policies, which denies that API any access; the app is unaffected because it connects
+as the role that owns the tables. A new table must do the same in its migration, and a
+backend test fails if one does not. The Supabase dashboard reports "RLS enabled, no
+policies" for these tables. That is the intended state.
+
+Limits of the free plan: a project is paused after a week without activity and can be
+resumed from the dashboard, and the database holds 500 MB.
+
+Keep evaluation runs on the local Docker database, not this one. They would fill the
+hosted `question_log` with test questions.
+
+### Private knowledge base
+
+The documents are never committed and are not in the image. They are stored in the
+`kb_files` table and written to disk when the container starts. The `kb_store push`
+command above replaces the stored copy with the documents under `KNOWLEDGE_BASE_DIR`.
+After a later upload, restart or redeploy the hosted service; the index is built once
+per process. An empty or mistyped directory is refused, so it cannot wipe the stored copy.
+
+### Deploy on Render
+
+`render.yaml` describes a free web service built from the Dockerfile. Finish the
+Supabase steps first, so the first deploy finds its tables and documents.
+
+1. In the Render dashboard choose **New > Blueprint** and select this repository.
+2. Enter `DATABASE_URL` (the session pooler connection string), `ANTHROPIC_API_KEY`
+   and `ORG_NAME` when asked. They are stored by Render, not in the repository.
+3. Check the deployment with one request:
+
+   ```sh
+   curl -s -X POST https://<service-url>/chat -H 'Content-Type: application/json' \
+     -d '{"question":"What does the organization do?","history":[]}'
+   ```
+
+   `"mode":"agent"` with sources means the model key, the database and the knowledge
+   base all work. `"mode":"retrieval_only"` means the model key is missing. A flag such
+   as `llm_http_401` means the key is wrong. An answer with no sources means the
+   knowledge base was not uploaded, or the service started before the upload.
+4. Put the service URL in the `chat-api-base` meta tag in `index.html` so the
+   GitHub Pages copy of the site uses this backend.
+
+Limits of the free plan that matter for a demo:
+
+- The service sleeps after 15 minutes without traffic and takes about a minute to
+  wake. The page pings `/health` as it loads, and waits up to 90 seconds for an
+  answer. Open the site a minute before presenting.
+- All visitors arrive through Render's proxy and share one address, so
+  `REQUESTS_PER_MINUTE` is set to 120 for the whole audience. `DAILY_REQUEST_CAP`
+  remains the guard on model spend. Per-visitor limits need the trusted proxy
+  setting described under Request budgets.
 
 ## Pending agent integration
 
