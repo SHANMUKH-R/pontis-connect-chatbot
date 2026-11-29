@@ -63,6 +63,9 @@ class ChatReply:
     retrieved: list[str] = field(default_factory=list)
     mode: str = "agent"  # "agent", "retrieval_only" or "guardrail"
     flags: list[str] = field(default_factory=list)
+    # Tokens the model was billed for on this question. Zero when no model was called.
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class ChatService:
@@ -132,10 +135,13 @@ class ChatService:
         if ctx.final is not None:
             sources = [{"title": ctx.retrieved.get(url, url), "url": url} for url in ctx.final.source_urls]
             status = "ok" if ctx.final.reply_type in ("answer", "clarify") else "unavailable"
-            return ChatReply(ctx.final.answer, sources, status, retrieved, flags=[f"reply_type:{ctx.final.reply_type}"])
-        if result.stop == "text" and result.text:
-            return ChatReply(result.text, [], "ok", retrieved, flags=["answer_not_submitted"])
-        return ChatReply(DONT_KNOW, [], "unavailable", retrieved, flags=[f"agent_stopped:{result.stop}"])
+            reply = ChatReply(ctx.final.answer, sources, status, retrieved, flags=[f"reply_type:{ctx.final.reply_type}"])
+        elif result.stop == "text" and result.text:
+            reply = ChatReply(result.text, [], "ok", retrieved, flags=["answer_not_submitted"])
+        else:
+            reply = ChatReply(DONT_KNOW, [], "unavailable", retrieved, flags=[f"agent_stopped:{result.stop}"])
+        reply.input_tokens, reply.output_tokens = result.input_tokens, result.output_tokens
+        return reply
 
     def _retrieval_only_reply(self, ctx: ToolContext, query: str, history: list[str]) -> ChatReply:
         hits = self.kb.search_site(" ".join(history[-2:] + [query]))
@@ -158,6 +164,8 @@ class ChatService:
             "mode": reply.mode,
             "flags": reply.flags,
             "sources": [source["url"] for source in reply.sources],
+            "input_tokens": reply.input_tokens,
+            "output_tokens": reply.output_tokens,
         }
         if self.settings.log_evidence:
             record["answer"] = reply.answer

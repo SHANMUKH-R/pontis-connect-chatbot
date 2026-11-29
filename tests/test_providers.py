@@ -99,3 +99,13 @@ def test_second_provider_without_its_settings_gives_no_client():
 
     assert build_client(settings) is None
     assert settings.model_name == ""
+
+
+def test_token_counts_are_carried_over_from_the_provider():
+    from pontis_chat.agent.providers import to_anthropic_response
+
+    reported = completion(content="Hello")
+    reported.usage = SimpleNamespace(prompt_tokens=321, completion_tokens=12)
+
+    assert vars(to_anthropic_response(reported).usage) == {"input_tokens": 321, "output_tokens": 12}
+    assert vars(to_anthropic_response(completion(content="Hello")).usage) == {"input_tokens": 0, "output_tokens": 0}

@@ -1,7 +1,7 @@
 from typing import Any, cast
 
 from fastapi import Request
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,8 @@ class AppConfig(BaseSettings):
     requests_per_minute: int = Field(default=19, ge=1)
     daily_request_cap: int = Field(default=1000, ge=1)
     session_history_limit: int = Field(default=20, ge=1, le=20)
+    # Staff password for the "what members ask" report. The report is switched off while this is unset.
+    report_token: SecretStr | None = Field(default=None, min_length=16, repr=False)
     guardrails: bool = True
     health_status: str = Field(default="Ok", min_length=1)
 

@@ -88,7 +88,12 @@ let chatHistory = [];
 let responsePending = false;
 
 // The chat API is on this page's origin unless the chat-api-base meta tag in index.html names another one.
-const chatApiBase = (document.querySelector('meta[name="chat-api-base"]')?.content || '').trim().replace(/\/+$/, '');
+// A copy opened from this computer always uses the backend that served it, so local work never
+// depends on, or writes to, the hosted backend.
+const servedLocally = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const chatApiBase = servedLocally
+  ? ''
+  : (document.querySelector('meta[name="chat-api-base"]')?.content || '').trim().replace(/\/+$/, '');
 // A static host serves the page but has no chat API behind it: it answers /chat with "not found" or
 // "method not allowed". That is a setup gap, not an outage, so it gets its own message and no retry.
 const chatNotConnected = {

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>What members ask</title>
+  <style>
+    :root { --ink: #262626; --gold: #ffc01f; --light: #f7f7f7; --muted: #626262; --line: #d9d9d9;
+      --answered: #2f7d4f; --gap: #c9820a; --declined: #6b7a8f; --unrelated: #9a9a9a; --blocked: #a12622; --unlabelled: #cfcfcf; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: white; font: 400 16px/1.55 "Open Sans", Arial, sans-serif; }
+    header { background: var(--ink); color: white; padding: 20px 24px; }
+    header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+    header p { margin: 4px 0 0; color: #d0d0d0; font-size: 14px; }
+    main { max-width: 1040px; margin: 0 auto; padding: 24px; }
+    h2 { margin: 36px 0 6px; font-size: 18px; }
+    .note { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+    form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; background: var(--light); border-left: 3px solid var(--gold); }
+    label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+    input, select, button { min-height: 44px; padding: 8px 12px; border: 1px solid #9a9a9a; border-radius: 2px; font: inherit; background: white; color: var(--ink); }
+    input { width: min(320px, 70vw); }
+    button { border-color: var(--ink); background: var(--gold); font-weight: 600; cursor: pointer; }
+    #status { margin: 14px 0 0; font-size: 14px; }
+    #status.error { color: #8b211d; font-weight: 600; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 24px; }
+    .tile { padding: 14px; background: var(--light); border-top: 4px solid var(--line); }
+    .tile strong { display: block; font-size: 30px; line-height: 1.2; }
+    .tile span { font-size: 13px; color: var(--muted); }
+    .bar { display: flex; height: 18px; margin-top: 16px; overflow: hidden; background: var(--light); }
+    .bar i { display: block; height: 100%; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+    .legend b { display: inline-block; width: 11px; height: 11px; margin-right: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    td.question { overflow-wrap: anywhere; }
+    .mini { display: flex; height: 10px; min-width: 120px; background: var(--light); }
+    .empty { padding: 14px; background: var(--light); color: var(--muted); font-size: 14px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>What members ask</h1>
+    <p>Questions put to the website assistant, and which ones the website could not answer. Staff only.</p>
+  </header>
+  <main>
+    <form id="access">
+      <label>Report token <input id="token" type="password" autocomplete="off" required></label>
+      <label>Period
+        <select id="days">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="365">Last 12 months</option>
+        </select>
+      </label>
+      <button type="submit">Show report</button>
+    </form>
+    <p id="status" role="status"></p>
+
+    <div id="report" hidden>
+      <div class="tiles" id="tiles"></div>
+      <div class="bar" id="scope-bar" role="img"></div>
+      <ul class="legend" id="legend"></ul>
+
+      <h2>By topic</h2>
+      <p class="note">Each topic's questions, split the same way as the bar above.</p>
+      <table>
+        <thead><tr><th>Topic</th><th class="num">Questions</th><th class="num">Answered</th><th class="num">Not answered</th><th>Split</th></tr></thead>
+        <tbody id="topics"></tbody>
+      </table>
+
+      <h2>Asked, but the website does not answer</h2>
+      <p class="note">About the organization, and nothing published covered it. These are candidates for new website content. Personal details were removed before storage.</p>
+      <div id="gaps"></div>
+
+      <h2>Not related to the organization</h2>
+      <p class="note">Requests the assistant turned away as outside its purpose.</p>
+      <div id="unrelated"></div>
+
+      <h2>Model usage</h2>
+      <p class="note" id="usage"></p>
+    </div>
+  </main>
+
+  <script>
+    // Everything shown here came from members or from the server, so it is written as text, never as markup.
+    const SCOPES = [
+      ['answered', 'Answered from the website'],
+      ['gap', 'Not answered: missing from the website'],
+      ['declined', 'Declined: a request the assistant must not fulfil'],
+      ['unrelated', 'Not related to the organization'],
+      ['blocked', 'Stopped by a safety check'],
+      ['unlabelled', 'No judgement recorded']
+    ];
+    const el = (tag, text, className) => {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+    const label = topic => topic.replace(/_/g, ' ');
+    const share = (part, whole) => (whole ? Math.round((100 * part) / whole) + '%' : '0%');
+    const status = document.querySelector('#status');
+    const tokenInput = document.querySelector('#token');
+    const tokenKey = 'members-report-token';
+    try { tokenInput.value = sessionStorage.getItem(tokenKey) || ''; } catch { /* storage unavailable */ }
+
+    function segments(counts, total) {
+      const pieces = [];
+      for (const [scope] of SCOPES) {
+        if (!counts[scope]) continue;
+        const piece = document.createElement('i');
+        piece.style.width = (100 * counts[scope]) / total + '%';
+        piece.style.background = `var(--${scope})`;
+        pieces.push(piece);
+      }
+      return pieces;
+    }
+
+    function questionTable(rows, emptyText) {
+      if (!rows.length) return el('p', emptyText, 'empty');
+      const table = document.createElement('table');
+      const head = table.createTHead().insertRow();
+      for (const [text, className] of [['Question', ''], ['Topic', ''], ['Times asked', 'num'], ['Last asked', 'num']]) {
+        const cell = el('th', text, className);
+        head.append(cell);
+      }
+      const body = table.createTBody();
+      for (const row of rows) {
+        const line = body.insertRow();
+        line.append(
+          el('td', row.question, 'question'),
+          el('td', label(row.topic)),
+          el('td', String(row.times_asked), 'num'),
+          el('td', new Date(row.last_asked).toLocaleDateString(), 'num')
+        );
+      }
+      return table;
+    }
+
+    function render(data) {
+      const tiles = document.querySelector('#tiles');
+      tiles.replaceChildren();
+      const addTile = (value, caption, color) => {
+        const tile = el('div', undefined, 'tile');
+        if (color) tile.style.borderTopColor = `var(--${color})`;
+        tile.append(el('strong', String(value)), el('span', caption));
+        tiles.append(tile);
+      };
+      addTile(data.total, 'questions');
+      addTile(share(data.scopes.answered, data.total), 'answered from the website', 'answered');
+      addTile(data.scopes.gap, 'not answered by the website', 'gap');
+      addTile(data.scopes.unrelated, 'not related', 'unrelated');
+      addTile(data.scopes.blocked, 'stopped by a safety check', 'blocked');
+
+      const bar = document.querySelector('#scope-bar');
+      bar.replaceChildren(...segments(data.scopes, data.total));
+      const legend = document.querySelector('#legend');
+      legend.replaceChildren();
+      const summary = [];
+      for (const [scope, name] of SCOPES) {
+        if (!data.scopes[scope]) continue;
+        const item = document.createElement('li');
+        const swatch = document.createElement('b');
+        swatch.style.background = `var(--${scope})`;
+        item.append(swatch, `${name}: ${data.scopes[scope]} (${share(data.scopes[scope], data.total)})`);
+        legend.append(item);
+        summary.push(`${name} ${data.scopes[scope]}`);
+      }
+      bar.setAttribute('aria-label', summary.join(', '));
+
+      const topics = document.querySelector('#topics');
+      topics.replaceChildren();
+      for (const topic of data.topics) {
+        const row = topics.insertRow();
+        const split = el('td');
+        const mini = el('div', undefined, 'mini');
+        mini.append(...segments(topic, topic.total));
+        split.append(mini);
+        row.append(
+          el('td', label(topic.topic)),
+          el('td', String(topic.total), 'num'),
+          el('td', String(topic.answered), 'num'),
+          el('td', String(topic.gap), 'num'),
+          split
+        );
+      }
+
+      document.querySelector('#gaps').replaceChildren(
+        questionTable(data.gaps, 'No unanswered questions about the organization in this period.'));
+      document.querySelector('#unrelated').replaceChildren(
+        questionTable(data.unrelated, 'No unrelated requests in this period.'));
+
+      const usage = data.token_usage;
+      document.querySelector('#usage').textContent = usage.questions
+        ? `${usage.questions} questions used a language model: ${usage.input_tokens.toLocaleString()} tokens read and ` +
+          `${usage.output_tokens.toLocaleString()} written, an average of ` +
+          `${Math.round(usage.input_tokens / usage.questions).toLocaleString()} read and ` +
+          `${Math.round(usage.output_tokens / usage.questions).toLocaleString()} written per question.`
+        : 'No model usage was recorded in this period.';
+      document.querySelector('#report').hidden = false;
+    }
+
+    document.querySelector('#access').addEventListener('submit', async event => {
+      event.preventDefault();
+      const token = tokenInput.value.trim();
+      status.className = '';
+      status.textContent = 'Loading…';
+      try {
+        const days = document.querySelector('#days').value;
+        const response = await fetch(`/report/data?days=${encodeURIComponent(days)}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (response.status === 401) throw new Error('That token was not accepted.');
+        if (response.status === 404) throw new Error('The report is not switched on for this server.');
+        if (!response.ok) throw new Error('The report could not be loaded. Try again shortly.');
+        const data = await response.json();
+        try { sessionStorage.setItem(tokenKey, token); } catch { /* storage unavailable */ }
+        status.textContent = data.total
+          ? `Showing ${data.total} questions since ${new Date(data.since).toLocaleDateString()}.`
+          : 'No questions were logged in this period.';
+        render(data);
+      } catch (error) {
+        document.querySelector('#report').hidden = true;
+        status.className = 'error';
+        status.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>

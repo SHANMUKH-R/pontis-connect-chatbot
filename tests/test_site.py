@@ -1,3 +1,5 @@
+import re
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -22,4 +24,13 @@ def test_nothing_else_in_the_repository_root_is_served():
 
 
 def test_page_declares_where_its_chat_backend_is():
-    assert '<meta name="chat-api-base" content="">' in client().get("/").text
+    declared = re.search(r'<meta name="chat-api-base" content="([^"]*)">', client().get("/").text)
+
+    # Empty means "this page's own origin". Anything else must be a secure address with no trailing path.
+    assert declared and re.fullmatch(r"(https://[a-z0-9.-]+)?", declared.group(1))
+
+
+def test_a_local_copy_of_the_page_uses_the_backend_that_served_it():
+    script = client().get("/app.js").text
+
+    assert "servedLocally" in script and "'localhost'" in script

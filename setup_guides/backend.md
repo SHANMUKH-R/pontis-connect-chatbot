@@ -181,11 +181,27 @@ Limits of the free plan that matter for a demo:
   remains the guard on model spend. Per-visitor limits need the trusted proxy
   setting described under Request budgets.
 
+## What members ask: the staff report
+
+`/report` shows what members asked and which questions the website could not answer.
+The page holds no data; it asks for a token and then loads `/report/data`.
+
+- Set `REPORT_TOKEN` (16 characters or more) in the host's environment. Until it is
+  set, `/report/data` answers 404. Generate one with `openssl rand -hex 24`.
+- Every logged question falls into one group, decided from what the assistant recorded:
+  answered from the website; not answered because the website does not cover it;
+  declined (a request the assistant must not fulfil, such as taking an action);
+  not related to the organization; stopped by a safety check; or no judgement recorded.
+- The list of unanswered questions is the one to act on: each entry is something
+  members asked about the organization that nothing published covers.
+- Questions are stored with personal details already removed. Give the token only to
+  staff who may read them.
+
+Token usage is stored for every reply that called a model (`token_usage`, one row per
+question, summed across the model calls made for it). The report shows the totals.
+
 ## Pending agent integration
 
-- `token_usage` has a schema but is not populated: `ChatReply` does not yet expose
-  input/output token counts. Counts must include all model calls in the agent loop;
-  do not invent counts or store zero as a placeholder.
 - The existing redactor and log-hook argument provide redacted storage now. A
   future explicit redacted-question reply field can replace this adapter coupling.
 - `uploads` has a cascading schema only. No upload endpoint is exposed until the

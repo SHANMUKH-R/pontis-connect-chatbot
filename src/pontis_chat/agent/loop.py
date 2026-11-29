@@ -57,6 +57,9 @@ class AgentResult:
     steps: int
     stop: str  # "submitted", "text", "refusal", "max_steps"
     text: str = ""
+    # Tokens billed across every model call made for this question.
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 def build_user_message(question: str, history: list[str]) -> str:
@@ -83,6 +86,11 @@ def run_agent(
     system = prompt.format(org_name=org_name, marker=PROMPT_MARKER)
     messages: list[dict[str, Any]] = [{"role": "user", "content": build_user_message(question, history)}]
     nudged = False
+    used = {"input_tokens": 0, "output_tokens": 0}
+
+    def done(steps: int, stop: str, text: str = "") -> AgentResult:
+        return AgentResult(steps, stop, text, **used)
+
     for step in range(1, max_steps + 1):
         response = client.messages.create(
             model=model,
@@ -92,15 +100,19 @@ def run_agent(
             messages=messages,
             output_config={"effort": effort},
         )
+        # Some providers and test doubles report no usage; count those calls as zero.
+        usage = getattr(response, "usage", None)
+        for name in used:
+            used[name] += getattr(usage, name, 0) or 0
         if response.stop_reason == "refusal":
-            return AgentResult(step, "refusal")
+            return done(step, "refusal")
         # Thinking blocks must go back unchanged, so the whole content list is replayed.
         messages.append({"role": "assistant", "content": response.content})
         tool_uses = [block for block in response.content if block.type == "tool_use"]
         if not tool_uses:
             text = "\n".join(block.text for block in response.content if block.type == "text").strip()
             if nudged or response.stop_reason == "max_tokens":
-                return AgentResult(step, "text", text)
+                return done(step, "text", text)
             nudged = True
             messages.append({"role": "user", "content": "Deliver your reply by calling submit_answer."})
             continue
@@ -110,5 +122,5 @@ def run_agent(
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
         if ctx.final is not None:
-            return AgentResult(step, "submitted")
-    return AgentResult(max_steps, "max_steps")
+            return done(step, "submitted")
+    return done(max_steps, "max_steps")

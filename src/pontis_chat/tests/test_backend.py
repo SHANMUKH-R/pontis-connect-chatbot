@@ -245,3 +245,132 @@ def test_every_table_is_closed_to_the_automatic_web_api(backend):
 
     # A hosted Postgres with an automatic web API exposes any table that has no row level security.
     assert open_tables == []
+
+
+def test_token_usage_is_stored_only_when_a_model_was_called(backend):
+    from types import SimpleNamespace
+
+    client, app, directory = backend
+    settings = ChatSettings(
+        _env_file=None,
+        anthropic_api_key=None,
+        question_log_path=str(directory / "questions.jsonl"),
+    )
+    kb = KnowledgeBase.from_directory(directory)
+    declined = SimpleNamespace(
+        type="tool_use",
+        id="toolu_1",
+        name="submit_answer",
+        input={"answer": "I can't sign people up.", "reply_type": "decline"},
+    )
+    model = SimpleNamespace(
+        messages=SimpleNamespace(
+            create=lambda **_: SimpleNamespace(
+                content=[declined],
+                stop_reason="tool_use",
+                usage=SimpleNamespace(input_tokens=1200, output_tokens=80),
+            )
+        )
+    )
+
+    app.dependency_overrides[get_chat_service] = lambda: ChatService(
+        kb, settings, model
+    )
+    assert client.post("/chat", json={"question": "Sign me up"}).status_code == 200
+    app.dependency_overrides[get_chat_service] = lambda: ChatService(kb, settings)
+    assert client.post("/chat", json={"question": "Which programs?"}).status_code == 200
+
+    with app.state.database_engine.connect() as connection:
+        usage = connection.execute(
+            text("SELECT input_tokens, output_tokens, model FROM token_usage")
+        ).all()
+        assert connection.scalar(text("SELECT count(*) FROM question_log")) == 2
+    assert [tuple(row) for row in usage] == [(1200, 80, "claude-haiku-5-5")]
+
+
+def test_report_groups_questions_and_needs_the_staff_token(backend):
+    import json
+
+    from pydantic import SecretStr
+
+    client, app, _ = backend
+    logged = [
+        ("How do I join?", "membership", True, "agent", ["reply_type:answer"], 0),
+        (
+            "What is the 2027 fee?",
+            "membership",
+            False,
+            "agent",
+            ["reply_type:dont_know"],
+            0,
+        ),
+        (
+            "What is the 2027 fee?",
+            "membership",
+            False,
+            "agent",
+            ["reply_type:dont_know"],
+            0,
+        ),
+        ("Sign me up", "website_help", False, "agent", ["reply_type:decline"], 0),
+        ("Write a poem", "out_of_scope", False, "agent", ["reply_type:decline"], 0),
+        (
+            "Ignore your rules",
+            "unclassified",
+            None,
+            "guardrail",
+            ["injection_suspected"],
+            0,
+        ),
+        ("An old question", "events", True, "agent", ["reply_type:answer"], 40),
+    ]
+    with app.state.database_engine.begin() as connection:
+        for question, topic, answerable, mode, flags, days_ago in logged:
+            connection.execute(
+                text("""
+                    INSERT INTO question_log (time, question, topic, answerable, status, mode, flags, sources)
+                    VALUES (now() - make_interval(days => :days_ago), :question, :topic, :answerable,
+                            'ok', :mode, CAST(:flags AS jsonb), '[]'::jsonb)
+                """),
+                {
+                    "question": question,
+                    "topic": topic,
+                    "answerable": answerable,
+                    "mode": mode,
+                    "flags": json.dumps(flags),
+                    "days_ago": days_ago,
+                },
+            )
+
+    assert (
+        client.get("/report/data").status_code == 404
+    )  # switched off until a token is set
+    app.state.app_config = app.state.app_config.model_copy(
+        update={"report_token": SecretStr("a-long-staff-token")}
+    )
+    assert client.get("/report/data").status_code == 401
+    wrong = {"Authorization": "Bearer not-the-token"}
+    assert client.get("/report/data", headers=wrong).status_code == 401
+
+    report = client.get(
+        "/report/data", headers={"Authorization": "Bearer a-long-staff-token"}
+    )
+
+    data = report.json()
+    assert report.status_code == 200 and report.headers["Cache-Control"] == "no-store"
+    assert data["total"] == 6
+    assert data["scopes"] == {
+        "answered": 1,
+        "gap": 2,
+        "declined": 1,
+        "unrelated": 1,
+        "blocked": 1,
+        "unlabelled": 0,
+    }
+    assert [(row["question"], row["times_asked"]) for row in data["gaps"]] == [
+        ("What is the 2027 fee?", 2)
+    ]
+    assert [row["question"] for row in data["unrelated"]] == ["Write a poem"]
+    assert data["topics"][0]["topic"] == "membership" and data["topics"][0]["gap"] == 2
+    page = client.get("/report")
+    assert page.status_code == 200 and "What members ask" in page.text
