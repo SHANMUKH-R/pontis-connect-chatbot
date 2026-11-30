@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from pontis_chat.agent.service import ChatService, get_chat_service
 from pontis_chat.backend.database import DatabaseDep
@@ -13,9 +13,14 @@ router = APIRouter(tags=["chat"])
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 
 
+# The page lets a member type 2,000 characters. A question over the guardrail's own limit still
+# gets its polite refusal; these caps only stop a request far larger than the page can send.
+EarlierQuestion = Annotated[str, StringConstraints(max_length=2000)]
+
+
 class ChatRequest(BaseModel):
-    question: str = ""
-    history: list[str] = Field(default_factory=list, max_length=20)
+    question: str = Field(default="", max_length=4000)
+    history: list[EarlierQuestion] = Field(default_factory=list, max_length=20)
 
 
 class Source(BaseModel):

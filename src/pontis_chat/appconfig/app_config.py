@@ -18,6 +18,13 @@ class AppConfig(BaseSettings):
     database_url: PostgresDsn = Field(repr=False)
     requests_per_minute: int = Field(default=19, ge=1)
     daily_request_cap: int = Field(default=1000, ge=1)
+    # Name of the request header in which a hosting proxy reports the visitor's address, for
+    # example CF-Connecting-IP. Set it only behind a proxy that overwrites the header on every
+    # request; otherwise a caller could put anything in it. Empty means the connecting address.
+    client_ip_header: str = Field(default="", max_length=64)
+    # Daily cap for one visitor, so one address cannot use up the shared daily cap. It applies
+    # only when the address came from client_ip_header.
+    daily_requests_per_visitor: int = Field(default=300, ge=1)
     session_history_limit: int = Field(default=20, ge=1, le=20)
     # Staff password for the "what members ask" report. The report is switched off while this is unset.
     report_token: SecretStr | None = Field(default=None, min_length=16, repr=False)

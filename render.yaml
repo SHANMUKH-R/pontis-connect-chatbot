@@ -26,9 +26,21 @@ services:
       # The GitHub Pages copy of the site calls this backend from a browser.
       - key: CORS_ALLOWED_ORIGINS
         value: https://shanmukh-r.github.io
-      # Every visitor reaches the app through the host's proxy and so shares one address.
-      # The per-minute limit is therefore set for the whole audience; the daily cap bounds spend.
+      # Every visitor reaches the app through the host's proxy. Render's edge reports the
+      # visitor's own address in this header and overwrites anything a caller sends in it,
+      # so the limits below apply to each visitor instead of to the whole audience at once.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      # Visitors on one network (a campus, an office) still share an address, so the
+      # per-minute limit stays generous.
       - key: REQUESTS_PER_MINUTE
         value: "120"
+      # One address may use this many requests a day; the rest of the daily cap is left for others.
+      - key: DAILY_REQUESTS_PER_VISITOR
+        value: "300"
+      # Shared by everyone. This is the guard on model spend.
       - key: DAILY_REQUEST_CAP
         value: "1000"
+      # The interactive API pages and schema are for development.
+      - key: API_DOCS
+        value: "false"

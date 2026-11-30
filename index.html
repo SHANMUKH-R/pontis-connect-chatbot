@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- What this page may load and contact: its own script and stylesheet, images from the
+       organization's site, its web font, and the chat backend named below. Nothing inline.
+       If chat-api-base changes, change connect-src to match. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://connectgovs.org; font-src https://fonts.wp.com; connect-src 'self' https://pontis-chat.onrender.com; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <!-- Address of the hosted chat backend, used when this page is served from a static host such as
@@ -221,6 +225,7 @@
     </header>
     <div id="chat-scroll" class="chat-scroll">
       <p class="chat-welcome">Welcome to CONNECT! I can help you find information about municipal initiatives, reports, resources, and CONNECT programs. What would you like to know?</p>
+      <p class="chat-notice">Your questions are sent to an AI model to write the answer and are saved to help improve this website. Email addresses, phone numbers, Social Security numbers and card numbers are removed first.</p>
       <div class="chat-suggestions" aria-label="Suggested questions">
         <button type="button">What does CONNECT do?</button>
         <button type="button">Where can I find climate action reports?</button>
@@ -236,7 +241,7 @@
         <textarea id="chat-input" name="message" rows="2" maxlength="2000" placeholder="Ask about CONNECT resources…" aria-describedby="chat-input-hint" required></textarea>
         <button id="chat-send" type="submit" disabled>Send</button>
       </div>
-      <p id="chat-input-hint" class="chat-input-hint">Enter to send · Shift+Enter for a new line. History stays in this browser tab for this session.</p>
+      <p id="chat-input-hint" class="chat-input-hint">Enter to send · Shift+Enter for a new line. The conversation is shown only in this browser tab.</p>
     </form>
   </dialog>
 </body>

@@ -212,6 +212,7 @@ main { padding-top: 28px; padding-bottom: 84px; }
 .chat-close:focus-visible { outline-color: var(--gold); outline-offset: -4px; }
 .chat-scroll { min-height: 0; padding: 18px; overflow-y: auto; overscroll-behavior: contain; }
 .chat-welcome { font-size: 14px; line-height: 1.6; }
+.chat-notice { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .chat-suggestions { display: grid; gap: 8px; margin-block: 16px 20px; }
 .chat-suggestions button { min-height: 44px; padding: 9px 12px; border: 1px solid #cecece; border-left: 3px solid var(--gold); border-radius: 0; text-align: left; background: white; font-size: 13px; line-height: 1.5; }
 .chat-suggestions button:hover:not(:disabled) { background: var(--light); }

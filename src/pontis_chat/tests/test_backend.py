@@ -157,6 +157,56 @@ def test_daily_budget_is_shared_across_ips(backend):
     assert "Daily" in response.json()["detail"]
 
 
+ASK = {"question": "Which programs are available?"}
+
+
+def limited(app, **settings):
+    app.state.app_config = app.state.app_config.model_copy(update=settings)
+
+
+def test_visitors_behind_a_proxy_are_limited_separately(backend):
+    client, app, _ = backend
+    limited(app, client_ip_header="X-Visitor-Address", requests_per_minute=1)
+
+    first = client.post("/chat", json=ASK, headers={"X-Visitor-Address": "203.0.113.5"})
+    again = client.post("/chat", json=ASK, headers={"X-Visitor-Address": "203.0.113.5"})
+    other = client.post("/chat", json=ASK, headers={"X-Visitor-Address": "203.0.113.6"})
+
+    assert [first.status_code, again.status_code, other.status_code] == [200, 429, 200]
+
+
+def test_one_visitor_cannot_use_up_the_shared_daily_cap(backend):
+    client, app, _ = backend
+    limited(app, client_ip_header="X-Visitor-Address", requests_per_minute=100, daily_requests_per_visitor=2)
+    heavy = {"X-Visitor-Address": "203.0.113.5"}
+
+    statuses = [client.post("/chat", json=ASK, headers=heavy).status_code for _ in range(3)]
+    other = client.post("/chat", json=ASK, headers={"X-Visitor-Address": "203.0.113.6"})
+
+    assert statuses == [200, 200, 429]
+    assert other.status_code == 200
+
+
+def test_an_address_header_is_ignored_unless_configured(backend):
+    client, app, _ = backend
+    limited(app, requests_per_minute=1, daily_requests_per_visitor=1)
+
+    first = client.post("/chat", json=ASK, headers={"X-Forwarded-For": "203.0.113.5"})
+    spoofed = client.post("/chat", json=ASK, headers={"X-Forwarded-For": "203.0.113.6"})
+
+    assert [first.status_code, spoofed.status_code] == [200, 429]
+    assert "Too many requests" in spoofed.json()["detail"]
+
+
+def test_the_visitor_daily_cap_does_not_apply_to_a_shared_address(backend):
+    client, app, _ = backend
+    limited(app, requests_per_minute=100, daily_requests_per_visitor=1)
+
+    statuses = [client.post("/chat", json=ASK).status_code for _ in range(3)]
+
+    assert statuses == [200, 200, 200]
+
+
 def test_session_message_reports_redaction_and_stores_no_personal_data(backend):
     client, app, _ = backend
     created = client.post("/sessions").json()

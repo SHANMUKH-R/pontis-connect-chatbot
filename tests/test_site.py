@@ -41,3 +41,21 @@ def test_answer_links_pass_the_same_check_as_sources_and_nothing_is_written_as_m
 
     assert script.count("trustedChatUrl(") == 3  # the check itself, sources, and links in an answer
     assert "innerHTML" not in script and "insertAdjacentHTML" not in script
+
+
+def test_the_chat_tells_members_what_happens_to_their_questions():
+    page = client().get("/").text
+
+    assert 'class="chat-notice"' in page and "are saved" in page and "AI model" in page
+    assert "History stays in this browser tab" not in page
+
+
+def test_content_policy_allows_the_chat_backend_and_nothing_inline():
+    page = client().get("/").text
+    policy = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', page).group(1)
+    backend = re.search(r'<meta name="chat-api-base" content="([^"]*)">', page).group(1)
+    rules = dict(rule.strip().split(" ", 1) for rule in policy.split(";"))
+
+    assert rules["default-src"] == "'none'"
+    assert not backend or backend in rules["connect-src"].split()
+    assert "unsafe" not in policy and "*" not in policy
