@@ -49,6 +49,10 @@ class ChatSettings(BaseSettings):
     llm_min_interval_seconds: float = Field(default=0.0, ge=0)
     agent_effort: str = "low"
     agent_max_steps: int = Field(default=6, ge=1, le=12)
+    # Hosts, comma separated, whose links the assistant may pass on when a retrieved page contains
+    # them: the form services the organization links to. Links to a site that a retrieved page is on
+    # are allowed without being listed here.
+    trusted_link_hosts: str = "docs.google.com,forms.gle"
 
     @property
     def model_name(self) -> str:
@@ -95,7 +99,13 @@ class ChatService:
 
         if self.settings.guardrails and reply.mode != "guardrail":
             checked = check_output(
-                reply.answer, reply.sources, allowed_urls=set(ctx.retrieved), org_name=org, secret_markers=(PROMPT_MARKER,)
+                reply.answer,
+                reply.sources,
+                allowed_urls=set(ctx.retrieved),
+                org_name=org,
+                secret_markers=(PROMPT_MARKER,),
+                passage_urls=ctx.shown_links,
+                trusted_link_hosts=tuple(self.settings.trusted_link_hosts.split(",")),
             )
             reply.answer, reply.sources = checked.answer, checked.sources
             reply.status = checked.status or reply.status

@@ -34,3 +34,10 @@ def test_a_local_copy_of_the_page_uses_the_backend_that_served_it():
     script = client().get("/app.js").text
 
     assert "servedLocally" in script and "'localhost'" in script
+
+
+def test_answer_links_pass_the_same_check_as_sources_and_nothing_is_written_as_markup():
+    script = client().get("/app.js").text
+
+    assert script.count("trustedChatUrl(") == 3  # the check itself, sources, and links in an answer
+    assert "innerHTML" not in script and "insertAdjacentHTML" not in script

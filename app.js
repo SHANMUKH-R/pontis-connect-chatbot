@@ -105,8 +105,39 @@ const chatNotConnected = {
 // as the page loads, and give the first question long enough to outlast that wake-up.
 if (chatApiBase) fetch(`${chatApiBase}/health`, { mode: 'no-cors' }).catch(() => {});
 const chatRequestTimeoutMs = 90000;
-// Sources may link to the organization's site and to the document hosts its reports and newsletters use.
-const chatSourceHosts = ['connectgovs.org', 'drive.google.com', 'docs.google.com', 'eepurl.com', 'mailchi.mp'];
+// Sources and links in an answer may point to the organization's site and to the document and form
+// hosts it uses. Text and addresses from the backend are untrusted: anything else stays plain text.
+const chatSourceHosts = ['connectgovs.org', 'drive.google.com', 'docs.google.com', 'forms.gle', 'eepurl.com', 'mailchi.mp'];
+
+function trustedChatUrl(address) {
+  let url;
+  try { url = new URL(address); } catch { return null; }
+  const allowedHost = chatSourceHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`));
+  return url.protocol === 'https:' && allowedHost ? url : null;
+}
+
+function chatLink(url, text) {
+  const link = document.createElement('a');
+  link.href = url.href;
+  link.textContent = text;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.setAttribute('aria-label', `${text} (opens in a new tab)`);
+  return link;
+}
+
+// Write an answer as text, turning each trusted address in it into a link.
+function appendAnswerText(paragraph, text) {
+  let written = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) {
+    const address = match[0].replace(/[.,;:!?]+$/, '');
+    const url = trustedChatUrl(address);
+    if (!url) continue;
+    paragraph.append(text.slice(written, match.index), chatLink(url, address));
+    written = match.index + address.length;
+  }
+  paragraph.append(text.slice(written));
+}
 
 // Response: { answer: string, sources: [{ title, url }], status: 'ok' | 'unavailable' | 'error' }.
 async function sendChatMessage(question) {
@@ -153,26 +184,18 @@ function appendChatMessage(message, retryQuestion) {
   label.textContent = message.role === 'user' ? 'You' : 'CONNECT · Assistant';
   if (message.status === 'error') label.textContent = 'CONNECT · Response unavailable';
   const answer = document.createElement('p');
-  answer.textContent = message.answer;
+  if (message.role === 'user') answer.textContent = message.answer;
+  else appendAnswerText(answer, message.answer);
   item.append(label, answer);
 
   const sources = document.createElement('div');
   sources.className = 'chat-sources';
   const sourceList = document.createElement('ul');
   for (const source of Array.isArray(message.sources) ? message.sources : []) {
-    // Treat backend citation text and URLs as untrusted input.
-    let url;
-    try { url = new URL(source.url); } catch { continue; }
-    const allowedHost = chatSourceHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`));
-    if (url.protocol !== 'https:' || !allowedHost) continue;
-    const link = document.createElement('a');
-    link.href = url.href;
-    link.textContent = source.title || 'CONNECT source';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', `${link.textContent} (opens in a new tab)`);
+    const url = trustedChatUrl(source.url);
+    if (!url) continue;
     const sourceItem = document.createElement('li');
-    sourceItem.append(link);
+    sourceItem.append(chatLink(url, source.title || 'CONNECT source'));
     sourceList.append(sourceItem);
   }
   if (sourceList.childElementCount) {

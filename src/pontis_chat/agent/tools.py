@@ -11,6 +11,7 @@ from typing import Any
 
 from pontis_chat.guardrails.checks import (
     crisis_message,
+    find_urls,
     normalize_url,
     screen_retrieved_text,
 )
@@ -48,6 +49,7 @@ class ToolContext:
     retrieved: dict[str, str] = field(default_factory=dict)  # url -> title, in retrieval order
     flags: list[str] = field(default_factory=list)
     evidence: list[dict[str, str]] = field(default_factory=list)  # every passage the model was shown
+    shown_links: set[str] = field(default_factory=set)  # links written inside those passages
     topic: str = "unclassified"
     answerable: bool | None = None
     final: FinalAnswer | None = None
@@ -68,6 +70,7 @@ class ToolContext:
     def show(self, url: str, title: str, text: str, *, section: str = "", doc_type: str = "", as_of: str = "") -> str:
         """Return a passage as the model may see it, and keep it as evidence for grading the answer."""
         shown = self.readable(text)
+        self.shown_links.update(find_urls(shown))
         self.evidence.append(
             {"url": url, "title": title, "section": section, "type": doc_type, "as_of": as_of, "text": shown}
         )

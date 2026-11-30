@@ -75,6 +75,79 @@ def test_output_keeps_only_sources_and_links_that_were_retrieved():
     assert [source["url"] for source in checked.sources] == ["https://example.org/recycling/"]
 
 
+PAGE = "https://example.org/about/"
+FORM = "https://forms.example.net/join?ref=about&id=7"
+
+
+def test_output_keeps_a_form_link_published_on_a_retrieved_page():
+    checked = check_output(
+        f"Use this form: {FORM}",
+        [{"title": "About", "url": PAGE}],
+        allowed_urls={PAGE},
+        org_name=ORG,
+        passage_urls={FORM},
+        trusted_link_hosts=("forms.example.net",),
+    )
+
+    assert checked.answer == f"Use this form: {FORM}"
+    assert checked.flags == ()
+    assert [source["url"] for source in checked.sources] == [PAGE]
+
+
+def test_output_keeps_a_link_from_a_retrieved_page_to_the_same_site():
+    checked = check_output(
+        "Write to staff at https://www.example.org/contact/.",
+        [],
+        allowed_urls={PAGE},
+        org_name=ORG,
+        passage_urls={"https://example.org/contact/"},
+    )
+
+    assert checked.answer == "Write to staff at https://www.example.org/contact/."
+
+
+def test_output_removes_a_page_link_to_a_site_that_is_not_trusted():
+    lookalike = "https://example.org.login.example/verify"
+    checked = check_output(
+        f"Verify your account at {lookalike}",
+        [],
+        allowed_urls={PAGE},
+        org_name=ORG,
+        passage_urls={lookalike},
+        trusted_link_hosts=("forms.example.net",),
+    )
+
+    assert checked.answer == "Verify your account at [link removed]"
+    assert checked.flags == ("unretrieved_link_removed",)
+
+
+def test_output_removes_a_trusted_host_link_that_no_page_contained():
+    checked = check_output(
+        "Fill in https://forms.example.net/other",
+        [],
+        allowed_urls={PAGE},
+        org_name=ORG,
+        passage_urls={FORM},
+        trusted_link_hosts=("forms.example.net",),
+    )
+
+    assert checked.answer == "Fill in [link removed]"
+
+
+def test_a_page_link_cannot_be_cited_as_a_source():
+    checked = check_output(
+        "See the form.",
+        [{"title": "Form", "url": FORM}],
+        allowed_urls={PAGE},
+        org_name=ORG,
+        passage_urls={FORM},
+        trusted_link_hosts=("forms.example.net",),
+    )
+
+    assert checked.sources == []
+    assert checked.flags == ("unretrieved_source_removed",)
+
+
 def test_output_claiming_an_action_is_replaced():
     checked = check_output("Done, I've unsubscribed you from the newsletter.", [], allowed_urls=set(), org_name=ORG)
 
