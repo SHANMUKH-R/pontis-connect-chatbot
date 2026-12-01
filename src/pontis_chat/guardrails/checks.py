@@ -104,6 +104,15 @@ def normalize_url(url: str) -> str:
     return url.split("#")[0].rstrip("/.,;")
 
 
+def find_urls(text: str) -> list[str]:
+    """Return every web address written in a piece of text."""
+    return _URL.findall(text or "")
+
+
+def _host(url: str) -> str:
+    return re.split(r"[/?#:]", normalize_url(url), maxsplit=1)[0]
+
+
 def screen_retrieved_text(text: str) -> tuple[str, int]:
     """Remove instruction-like sentences from a document excerpt before the model reads it.
 
@@ -190,11 +199,19 @@ def check_output(
     allowed_urls: set[str],
     org_name: str,
     secret_markers: tuple[str, ...] = (),
+    passage_urls: frozenset[str] | set[str] = frozenset(),
+    trusted_link_hosts: tuple[str, ...] = (),
 ) -> OutputVerdict:
     """Screen a drafted reply before it is returned to the member.
 
-    ``allowed_urls`` is every URL the retriever returned for this question; a reply
-    may only cite or link to those.
+    ``allowed_urls`` is every document URL the retriever returned for this question. A reply may
+    cite only those as sources.
+
+    A link written in the answer text is kept when it is one of those documents, or when it appeared
+    in a passage the model was shown (``passage_urls``) and points to the same site as a retrieved
+    document or to a host in ``trusted_link_hosts``. That lets the assistant pass on a form the
+    organization links from its own page, while a link to an unknown site is removed even if a
+    document contains it.
     """
     flags: list[str] = []
     text = _TAG.sub("", answer or "").strip()
@@ -212,8 +229,15 @@ def check_output(
     if len(kept_sources) != len(sources):
         flags.append("unretrieved_source_removed")
 
+    in_passages = {normalize_url(u) for u in passage_urls}
+    link_hosts = {_host(u) for u in allowed_urls} | {h.strip().lower() for h in trusted_link_hosts}
+    link_hosts.discard("")
+
     def keep_or_remove(match: re.Match[str]) -> str:
-        if normalize_url(match.group(0)) in allowed:
+        link = normalize_url(match.group(0))
+        host = _host(match.group(0))
+        published = link in in_passages and any(host == h or host.endswith(f".{h}") for h in link_hosts)
+        if link in allowed or published:
             return match.group(0)
         flags.append("unretrieved_link_removed")
         return "[link removed]"

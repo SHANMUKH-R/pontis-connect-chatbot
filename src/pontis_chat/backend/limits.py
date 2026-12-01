@@ -10,11 +10,23 @@ from pontis_chat.backend.database import DatabaseDep
 from pontis_chat.dependency_injectors import AppConfigDep
 
 
+def visitor_address(request: Request, header: str) -> tuple[str, bool]:
+    """Return the address to limit by, and whether the hosting proxy reported it.
+
+    Behind a hosting proxy every request connects from the proxy, so all visitors look like one
+    address. ``header`` names the header in which that proxy reports the visitor. It is read only
+    when configured: a header such as X-Forwarded-For can be set by the caller, so it is never
+    trusted by default.
+    """
+    reported = request.headers.get(header, "").strip() if header else ""
+    if reported:
+        return reported[:64], True
+    return (request.client.host if request.client else "unknown"), False
+
+
 def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> None:
-    # Only use the ASGI peer. Uvicorn may resolve forwarded IPs from explicitly
-    # trusted proxy addresses; never trust arbitrary X-Forwarded-For headers here.
-    peer = request.client.host if request.client else "unknown"
-    ip_hash = hashlib.sha256(peer.encode()).hexdigest()
+    address, from_proxy = visitor_address(request, config.client_ip_header)
+    ip_hash = hashlib.sha256(address.encode()).hexdigest()
     with db.begin():
         # Serialize the short reservation transaction so concurrent workers cannot
         # overspend either budget. The model call runs after this lock is released.
@@ -45,7 +57,17 @@ def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> N
                 "Too many requests. Try again shortly.",
                 headers={"Retry-After": str(retry)},
             )
-        if daily >= config.daily_request_cap:
+        # Without a proxy-reported address every visitor shares one bucket, and a per-visitor
+        # daily cap would cap the whole site, so it applies only to reported addresses.
+        visitor_daily = (
+            db.scalar(
+                text("SELECT count(*) FROM request_budget WHERE ip_hash = :ip AND time >= :today"),
+                {"ip": ip_hash, "today": today},
+            )
+            if from_proxy
+            else 0
+        )
+        if daily >= config.daily_request_cap or visitor_daily >= config.daily_requests_per_visitor:
             retry = max(1, int((today + timedelta(days=1) - now).total_seconds()) + 1)
             raise HTTPException(
                 429,

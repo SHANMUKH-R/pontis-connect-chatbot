@@ -98,7 +98,8 @@ The loop is bounded (six steps by default) and the model cannot reply except thr
 | Input | Instruction-like text ("ignore your rules", "from now on") | That sentence is dropped from the search query; if nothing else is left, a fixed refusal |
 | Tool | Text in a retrieved document that addresses the assistant | Removed before the model reads the excerpt |
 | Tool | Citation not returned by a search | `submit_answer` rejects it and the model must fix it |
-| Output | Source or link that was not retrieved | Removed |
+| Output | Source that was not retrieved | Removed |
+| Output | Link in the answer that is neither a retrieved page, nor a link written on a retrieved page that points to a site a retrieved page is on or to an approved form host | Replaced with "[link removed]" |
 | Output | Reply claims an action was taken | Replaced with "I can't take actions" |
 | Output | Reply contains the system-prompt marker | Replaced with a refusal |
 | Log | Question log | Stores the redacted question, topic, answerable, status and sources. Never the raw message. |

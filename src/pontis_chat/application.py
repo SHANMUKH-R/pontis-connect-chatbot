@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from pontis_chat.appconfig import AppConfig
 from pontis_chat.backend.database import database_engine
 from pontis_chat.dependency_injectors import initialize_app_config
+from pontis_chat.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from pontis_chat.routes.chat import router as chat_router
 from pontis_chat.routes.report import router as report_router
 from pontis_chat.routes.sessions import router as sessions_router
@@ -23,11 +24,15 @@ def create_app(
     *,
     env_file: str | Path = ".env",
     cors_origins: Sequence[str] = (),
+    api_docs: bool = True,
 ) -> FastAPI:
     """Build an app, deferring environment loading until startup.
 
     ``cors_origins`` lists the origins of pages hosted elsewhere (for example a GitHub Pages site)
     that may call the API from a browser. The page the backend serves itself needs no entry.
+
+    ``api_docs`` serves the interactive API pages and the schema (/docs, /redoc, /openapi.json).
+    They are useful in development; a public deployment switches them off.
     """
 
     @asynccontextmanager
@@ -43,7 +48,18 @@ def create_app(
             del app.state.database_engine
             del app.state.app_config
 
-    application = FastAPI(title="Pontis Connect", version="0.1.0", lifespan=lifespan)
+    application = FastAPI(
+        title="Pontis Connect",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if api_docs else None,
+        redoc_url="/redoc" if api_docs else None,
+        openapi_url="/openapi.json" if api_docs else None,
+    )
+    # The middleware added last runs first. CORS stays outermost so a refused request still
+    # carries the headers a browser on another origin needs in order to read the refusal.
+    application.add_middleware(BodyLimitMiddleware)
+    application.add_middleware(SecurityHeadersMiddleware)
     if cors_origins:
         application.add_middleware(
             CORSMiddleware,
@@ -68,12 +84,13 @@ def create_app(
     return application
 
 
-# Middleware must be registered before startup, so this one value is read from the process
-# environment at import. Everything else is still loaded at startup.
+# Middleware and the docs routes are fixed before startup, so these two values are read from the
+# process environment at import. Everything else is still loaded at startup.
 app = create_app(
     cors_origins=[
         origin.strip()
         for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
         if origin.strip()
-    ]
+    ],
+    api_docs=os.environ.get("API_DOCS", "true").strip().lower() not in {"false", "0", "no", "off"},
 )

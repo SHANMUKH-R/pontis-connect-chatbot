@@ -74,6 +74,14 @@ across replicas. Postgres locks make reservations atomic across workers/restarts
 Expired budget records are cleaned during reservations. IPs are stored as hashes,
 not raw addresses; hashes remain pseudonymous data.
 
+Behind a hosting proxy every request connects from the proxy, so all visitors
+would share one address. `CLIENT_IP_HEADER` names the header in which the proxy
+reports the visitor's own address (`CF-Connecting-IP` on Render). Set it only
+where the proxy overwrites that header on every request, because otherwise a
+caller can put any value in it and dodge the per-visitor limits. With it set,
+`DAILY_REQUESTS_PER_VISITOR=300` also applies, so one address cannot use up the
+shared daily cap. A request body over 64 KB is refused with 413 before it is parsed.
+
 Raise both settings for evaluation runs. `eval/run_eval.py` sends questions back
 to back from one address and records a refused request as an error reply, which
 its scoring counts as a correct refusal, so a run at the default limits reports
@@ -176,10 +184,13 @@ Limits of the free plan that matter for a demo:
 - The service sleeps after 15 minutes without traffic and takes about a minute to
   wake. The page pings `/health` as it loads, and waits up to 90 seconds for an
   answer. Open the site a minute before presenting.
-- All visitors arrive through Render's proxy and share one address, so
-  `REQUESTS_PER_MINUTE` is set to 120 for the whole audience. `DAILY_REQUEST_CAP`
-  remains the guard on model spend. Per-visitor limits need the trusted proxy
-  setting described under Request budgets.
+- All visitors arrive through Render's proxy. `render.yaml` sets
+  `CLIENT_IP_HEADER=CF-Connecting-IP` so limits apply per visitor: 120 requests a
+  minute and 300 a day for one address, 1,000 a day for everyone together.
+  Visitors on one network, such as a campus, still share an address. To confirm
+  the header is being read, ask one question from a laptop and one from a phone on
+  mobile data, then check that `request_budget` holds two different `ip_hash` values.
+- `API_DOCS=false` switches off `/docs`, `/redoc` and `/openapi.json` on the hosted service.
 
 ## What members ask: the staff report
 
