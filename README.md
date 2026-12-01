@@ -7,7 +7,7 @@ Team-based client engagement applying agentic AI to a real-world problem.
 | Name | Andrew ID | GitHub | Role |
 |------|-----------|--------|------|
 | Shanmukh Rachakunta | srachaku | @SHANMUKH-R | PM / client comms / agentic-AI design |
-| Jack | _[id]_ | _[@]_ | |
+| Jack Edwards| jeedward | @jeedddddd2777 | Testing, Scraping, Synthetic Data |
 | Premices | _[id]_ | _[@]_ | |
 | Akshay Iyer | akshayiy | @aksh-iyer | Backend Developer, Agentic AI Development |
 | Alan | _[id]_ | _[@]_ | |
