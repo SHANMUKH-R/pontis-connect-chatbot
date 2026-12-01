@@ -8,6 +8,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -16,6 +17,7 @@ from pontis_chat.agent.service import ChatService, ChatSettings, get_chat_servic
 from pontis_chat.appconfig import AppConfig
 from pontis_chat.backend.database import database_engine
 from pontis_chat.rag import KnowledgeBase
+from test_support.scripted_model import FakeClient, tool_use, turn
 
 
 @pytest.fixture
@@ -338,10 +340,67 @@ def test_token_usage_is_stored_only_when_a_model_was_called(backend):
     assert [tuple(row) for row in usage] == [(1200, 80, "claude-haiku-5-5")]
 
 
+def test_chat_questions_appear_in_the_staff_report(backend):
+    client, app, directory = backend
+    fee_question = "How much is the repair clinic admission fee?"
+    venue_question = "Where is the repair clinic?"
+    source = "https://example.org/repair-clinic/"
+    (directory / "clinic.md").write_text(
+        f'---\ntitle: "Repair clinic"\nurl: "{source}"\ntype: "page"\n---\n'
+        "The repair clinic takes place at Maple Hall.\n",
+        encoding="utf-8",
+    )
+
+    search = turn(tool_use("search_site_content", query="repair clinic"))
+    fee_reply = turn(
+        tool_use("record_question_topic", topic="events", answerable=False),
+        tool_use(
+            "submit_answer", reply_type="dont_know", answer="The notice gives no fee."
+        ),
+    )
+    venue_reply = turn(
+        tool_use("record_question_topic", topic="events", answerable=True),
+        tool_use(
+            "submit_answer",
+            reply_type="answer",
+            answer="Maple Hall.",
+            source_urls=[source],
+        ),
+    )
+    model = FakeClient(search, fee_reply, search, fee_reply, search, venue_reply)
+    settings = app.dependency_overrides[get_chat_service]().settings
+    service = ChatService(KnowledgeBase.from_directory(directory), settings, model)
+    app.dependency_overrides[get_chat_service] = lambda: service
+    app.state.app_config = app.state.app_config.model_copy(
+        update={"report_token": SecretStr("a-long-staff-token")}
+    )
+
+    for _ in range(2):
+        response = client.post("/chat", json={"question": fee_question})
+        assert response.status_code == 200
+        assert response.json()["status"] == "unavailable"
+    response = client.post("/chat", json={"question": venue_question})
+    assert response.status_code == 200
+    reply = response.json()
+    assert reply["status"] == "ok"
+    assert reply["answer"] == "Maple Hall."
+    assert reply["sources"] == [{"title": "Repair clinic", "url": source}]
+
+    response = client.get(
+        "/report/data", headers={"Authorization": "Bearer a-long-staff-token"}
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert report["total"] == 3
+    assert report["scopes"]["gap"] == 2
+    assert report["scopes"]["answered"] == 1
+    assert [
+        (row["question"], row["topic"], row["times_asked"]) for row in report["gaps"]
+    ] == [(fee_question, "events", 2)]
+
+
 def test_report_groups_questions_and_needs_the_staff_token(backend):
     import json
-
-    from pydantic import SecretStr
 
     client, app, _ = backend
     logged = [
