@@ -140,9 +140,9 @@ function appendAnswerText(paragraph, text) {
 }
 
 // Response: { answer: string, sources: [{ title, url }], status: 'ok' | 'unavailable' | 'error' }.
-async function sendChatMessage(question) {
+async function sendChatMessage(question, replyIndex) {
   // Earlier questions give a follow-up like "Who is eligible?" its context.
-  const asked = chatHistory.filter(message => message.role === 'user').map(message => message.answer);
+  const asked = chatHistory.slice(0, replyIndex).filter(message => message.role === 'user').map(message => message.answer);
   if (asked.at(-1) === question) asked.pop();
   const response = await fetch(`${chatApiBase}/chat`, {
     method: 'POST',
@@ -174,7 +174,7 @@ function updateChatControls() {
   chatStatus.textContent = responsePending ? 'Finding an answer…' : '';
 }
 
-function appendChatMessage(message, retryQuestion) {
+function renderChatMessage(message, index) {
   const item = document.createElement('div');
   item.className = `chat-message chat-message-${message.role}`;
   if (message.status === 'error') item.classList.add('chat-message-error');
@@ -205,35 +205,38 @@ function appendChatMessage(message, retryQuestion) {
     item.append(sources);
   }
 
-  if (message.status === 'error' && retryQuestion) {
+  if (message.status === 'error' && message.retryQuestion) {
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'chat-retry';
     retry.textContent = 'Try again';
-    retry.addEventListener('click', () => submitChatMessage(retryQuestion, false));
+    retry.addEventListener('click', () => submitChatMessage(message.retryQuestion, index));
     item.append(retry);
   }
-  chatMessages.append(item);
-  scrollToLatestMessage();
+  const previous = chatMessages.children[index];
+  if (previous) previous.replaceWith(item);
+  else chatMessages.append(item);
 }
 
-async function submitChatMessage(question, addUserMessage = true) {
+async function submitChatMessage(question, retryIndex = null) {
   question = question.trim();
   if (!question || question.length > 2000 || responsePending) return;
   responsePending = true;
-  if (addUserMessage) {
+  if (retryIndex === null) {
     const message = { role: 'user', answer: question };
     chatHistory.push(message);
-    appendChatMessage(message);
+    renderChatMessage(message, chatHistory.length - 1);
+    scrollToLatestMessage();
+    chatInput.value = '';
   }
-  chatInput.value = '';
+  const replyIndex = retryIndex ?? chatHistory.length;
   chatInput.focus({ preventScroll: true });
   updateChatControls();
   saveChatHistory();
 
   let response;
   try {
-    response = await sendChatMessage(question);
+    response = await sendChatMessage(question, replyIndex);
     if (!response || typeof response.answer !== 'string' || !['ok', 'unavailable', 'error'].includes(response.status)) {
       throw new Error('Invalid assistant response');
     }
@@ -241,8 +244,9 @@ async function submitChatMessage(question, addUserMessage = true) {
     response = { answer: 'We couldn’t load a response. Please try again.', sources: [], status: 'error' };
   }
   const message = { role: 'assistant', answer: response.answer, sources: response.sources, status: response.status, retryQuestion: question };
-  chatHistory.push(message);
-  appendChatMessage(message, question);
+  chatHistory[replyIndex] = message;
+  renderChatMessage(message, replyIndex);
+  if (replyIndex === chatHistory.length - 1) scrollToLatestMessage();
   saveChatHistory();
   responsePending = false;
   updateChatControls();
@@ -295,7 +299,7 @@ try {
   const saved = JSON.parse(sessionStorage.getItem(chatStorageKey) || '[]');
   if (Array.isArray(saved)) {
     chatHistory = saved.filter(message => message && ['user', 'assistant'].includes(message.role) && typeof message.answer === 'string');
-    chatHistory.forEach(message => appendChatMessage(message, message.retryQuestion));
+    chatHistory.forEach(renderChatMessage);
   }
 } catch {
   // A new conversation is used when saved data cannot be read.
