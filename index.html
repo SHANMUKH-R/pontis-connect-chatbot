@@ -220,8 +220,19 @@
 
   <dialog id="connect-chat" class="connect-chat" aria-labelledby="chat-title">
     <header class="chat-header">
-      <h2 id="chat-title">CONNECT Resource Assistant</h2>
-      <button id="chat-close" class="chat-close" type="button" aria-label="Close CONNECT Resource Assistant">×</button>
+      <div class="chat-heading">
+        <h2 id="chat-title">CONNECT <span>Resource Assistant</span></h2>
+      </div>
+      <div class="chat-actions">
+        <button id="chat-refresh" class="chat-action" type="button" aria-label="Refresh chat and start a new conversation" title="Refresh chat · Start a new conversation">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/></svg>
+        </button>
+        <button id="chat-expand" class="chat-action" type="button" aria-label="Expand chat" title="Expand chat" aria-expanded="false" aria-controls="connect-chat">
+          <svg class="chat-expand-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
+          <svg class="chat-collapse-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h5V3M21 8h-5V3M8 21v-5H3M16 21v-5h5"/></svg>
+        </button>
+        <button id="chat-close" class="chat-action chat-close" type="button" aria-label="Close CONNECT Resource Assistant" title="Close chat">×</button>
+      </div>
     </header>
     <div id="chat-scroll" class="chat-scroll">
       <p class="chat-welcome">Welcome to CONNECT! I can help you find information about municipal initiatives, reports, resources, and CONNECT programs. What would you like to know?</p>
