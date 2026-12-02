@@ -1,11 +1,24 @@
-"""Writes the two Grafana dashboards as JSON. Usage: build_dashboards.py <output folder>"""
+"""Writes the two Grafana dashboards as JSON.
+
+Usage: build_dashboards.py <output folder> [levels] [--for-import]
+
+Without the flag the dashboards are for the local stack in this folder, which names its data
+sources "prometheus" and "loki". With --for-import they are for any other Grafana, such as
+Grafana Cloud: the import screen asks which Prometheus and Loki data source to use.
+"""
 import json
 import sys
 from pathlib import Path
 
-out = Path(sys.argv[1])
-PROM = {"type": "prometheus", "uid": "prometheus"}
-LOKI = {"type": "loki", "uid": "loki"}
+FOR_IMPORT = "--for-import" in sys.argv
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+out = Path(args[0])
+PROM = {"type": "prometheus", "uid": "${DS_PROMETHEUS}" if FOR_IMPORT else "prometheus"}
+LOKI = {"type": "loki", "uid": "${DS_LOKI}" if FOR_IMPORT else "loki"}
+# The local collector forgets a stopped app after a minute. A hosted store keeps showing the last
+# value for five, so there the "is it up" panels look only at the last two minutes.
+latest = (lambda metric: f"last_over_time({metric}[2m])") if FOR_IMPORT else (lambda metric: metric)
+GOES_QUIET = "about two minutes" if FOR_IMPORT else "about a minute"
 SERVICE = '{service_name="pontis-chat"}'
 _id = 0
 
@@ -67,7 +80,14 @@ def logs(title, x, y, w, h, expr, description=""):
 
 
 def dashboard(uid, title, description, panels, variables=()):
+    inputs = {"__inputs": [
+        {"name": "DS_PROMETHEUS", "label": "Prometheus (metrics)", "type": "datasource", "pluginId": "prometheus", "pluginName": "Prometheus", "description": "Where the app's metrics are stored."},
+        {"name": "DS_LOKI", "label": "Loki (logs)", "type": "datasource", "pluginId": "loki", "pluginName": "Loki", "description": "Where the app's logs are stored."},
+    ]} if FOR_IMPORT else {}
+    if inputs:  # Ask only for the data source this dashboard uses.
+        inputs["__inputs"] = [i for i in inputs["__inputs"] if f"${{{i['name']}}}" in json.dumps(panels)]
     return {
+        **inputs,
         "uid": uid, "title": title, "description": description, "tags": ["pontis"], "timezone": "browser", "editable": True,
         "schemaVersion": 39, "version": 1, "refresh": "15s", "time": {"from": "now-30m", "to": "now"},
         "templating": {"list": list(variables)}, "annotations": {"list": []}, "panels": panels, "links": [
@@ -82,15 +102,15 @@ total = lambda metric, by: f"sum by ({by}) (last_over_time({metric}[$__range]))"
 GREEN_RED = {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 1}]}
 
 metrics = [
-    stat("Application", 0, 0, 4, "max(pontis_app_up)", "Whether the app is running and sending measurements. The app reports about every 15 seconds; it shows as not reporting about a minute after it stops or goes to sleep.",
+    stat("Application", 0, 0, 4, f"max({latest('pontis_app_up')})", f"Whether the app is running and sending measurements. The app reports about every 15 seconds; it shows as not reporting {GOES_QUIET} after it stops or goes to sleep.",
          mappings=[{"type": "value", "options": {"1": {"text": "Running", "color": "green"}}}], thresholds=GREEN_RED, no_value="Not reporting"),
-    stat("Database", 4, 0, 4, "min(pontis_db_up)", "Whether the database answered the app's last ping. Checked about every 15 seconds.",
+    stat("Database", 4, 0, 4, f"min({latest('pontis_db_up')})", "Whether the database answered the app's last ping. Checked about every 15 seconds.",
          mappings=[{"type": "value", "options": {"1": {"text": "Healthy", "color": "green"}, "0": {"text": "Not answering", "color": "red"}}}], thresholds=GREEN_RED, no_value="Unknown"),
-    stat("Database ping", 8, 0, 4, "max(pontis_db_ping_duration_seconds)", "How long the last database ping took.", unit="s", decimals=3,
+    stat("Database ping", 8, 0, 4, f"max({latest('pontis_db_ping_duration_seconds')})", "How long the last database ping took.", unit="s", decimals=3,
          thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "yellow", "value": 0.25}, {"color": "red", "value": 1}]}),
     stat("Questions answered", 12, 0, 4, "sum(last_over_time(pontis_chat_requests_total[$__range]))", since_start, no_value="0"),
     stat("Typical answer time", 16, 0, 4, "histogram_quantile(0.5, sum by (le) (last_over_time(pontis_chat_duration_seconds_bucket[$__range])))", "Median time to answer one question. " + since_start, unit="s", decimals=1),
-    stat("Passages indexed", 20, 0, 4, "max(pontis_kb_passages)", "How much website content the assistant can search."),
+    stat("Passages indexed", 20, 0, 4, f"max({latest('pontis_kb_passages')})", "How much website content the assistant can search."),
 
     series("Time to answer a question", 0, 4, 12, 8, [
         prom("histogram_quantile(0.5, sum by (le) (rate(pontis_chat_duration_seconds_bucket[5m])))", "typical (median)"),
@@ -109,9 +129,9 @@ metrics = [
         prom("sum by (http_target, http_status_code) (rate(http_server_duration_milliseconds_count[5m])) * 60", "{{http_target}} {{http_status_code}}"),
     ], "Every request to the backend. 429 is a refused request; 5xx is a failure.", stacked=True),
 
-    series("Database health over time", 0, 19, 12, 6, [prom("min(pontis_db_up)", "database answering (1 = yes, 0 = no)")],
+    series("Database health over time", 0, 19, 12, 6, [prom(f"min({latest('pontis_db_up')})", "database answering (1 = yes, 0 = no)")],
            "Drops to 0 while the database does not answer.", step=True),
-    series("Database ping time", 12, 19, 12, 6, [prom("max(pontis_db_ping_duration_seconds)", "ping")], "A rising ping time is an early sign of database trouble.", unit="s"),
+    series("Database ping time", 12, 19, 12, 6, [prom(f"max({latest('pontis_db_ping_duration_seconds')})", "ping")], "A rising ping time is an early sign of database trouble.", unit="s"),
 
     bars("Kinds of reply", 0, 25, 8, 8, total("pontis_chat_requests_total", "reply_type"), "{{reply_type}}", since_start),
     bars("Could the website answer?", 8, 25, 8, 8, total("pontis_chat_requests_total", "answerable"), "{{answerable}}", "The assistant's own judgement for each question. 'no' is the list of gaps for staff. " + since_start),
@@ -154,7 +174,7 @@ log_panels = [
 ]
 
 out.mkdir(parents=True, exist_ok=True)
-levels = sys.argv[2] if len(sys.argv) > 2 else "debug,info,warn,error"
+levels = args[1] if len(args) > 1 else "debug,info,warn,error"
 level_variable["query"] = levels
 level_variable["options"] = [{"text": "All", "value": "$__all", "selected": True}] + [{"text": v, "value": v, "selected": False} for v in levels.split(",")]
 (out / "pontis-metrics.json").write_text(json.dumps(dashboard("pontis-metrics", "Pontis chatbot: health and performance", "Is the assistant up, is the database healthy, how fast are answers, and what is it being asked. Source: Prometheus.", metrics), indent=2) + "\n")

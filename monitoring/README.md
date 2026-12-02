@@ -27,7 +27,8 @@ Both screenshots are from a local run on a fictional test website with a small l
 | `grafana/provisioning/dashboards/dashboards.yaml` | Tells Grafana to load the dashboards in `grafana/dashboards/` |
 | `grafana/dashboards/pontis-metrics.json` | Dashboard 1: health and performance (Prometheus) |
 | `grafana/dashboards/pontis-logs.json` | Dashboard 2: logs by level (Loki) |
-| `grafana/build_dashboards.py` | Regenerates the two dashboard files. Edit this, not the JSON |
+| `grafana/hosted/*.json` | The same two dashboards in import format, for a Grafana that is not this local one |
+| `grafana/build_dashboards.py` | Regenerates the dashboard files (add `--for-import` for the hosted copies). Edit this, not the JSON |
 
 In the app: `src/pontis_chat/observability/` (logging, metrics, export) and
 `src/pontis_chat/backend/health.py` (the database check behind `/health/db`).
@@ -45,6 +46,38 @@ Open http://127.0.0.1:3000. No sign-in is needed to view. Ask the chat a few que
 panels fill in within about 30 seconds.
 
 Stop it with `docker compose -f monitoring/docker-compose.yaml down`.
+
+## Monitor the hosted backend (Grafana Cloud)
+
+The local stack only sees an app running on the same computer. To watch the hosted backend, the app
+sends the same metrics and logs straight to a hosted Grafana stack. The free plan is enough.
+
+```
+hosted app  --OTLP-->  Grafana Cloud gateway  -->  hosted Prometheus and Loki  -->  hosted Grafana
+```
+
+1. **Get the connection values.** In the Grafana Cloud portal open the stack, choose
+   **OpenTelemetry**, then **Configure**, and create a token. The page shows an endpoint and a
+   headers value.
+2. **Set them on the host** (on Render: the service's **Environment** page), then let it redeploy:
+
+   | Variable | Value |
+   |---|---|
+   | `OTEL_ENABLED` | `true` |
+   | `OTEL_EXPORTER_OTLP_ENDPOINT` | the endpoint from step 1, ending in `/otlp` |
+   | `OTEL_EXPORTER_OTLP_HEADERS` | the headers value from step 1, starting `Authorization=Basic`. A secret |
+
+   The app logs `event=telemetry_started endpoint_set=true` when it starts.
+3. **Import the dashboards.** In the hosted Grafana: **Dashboards**, **New**, **Import**, upload
+   `grafana/hosted/pontis-metrics.json` and pick the stack's Prometheus data source. Do the same
+   with `grafana/hosted/pontis-logs.json` and its Loki data source.
+
+To switch it off, set `OTEL_ENABLED=false`. A wrong endpoint or token does not affect visitors: the
+app starts and answers as usual and only logs that the export failed.
+
+What leaves the host is what the two sections below describe, and nothing else: counts, durations
+and the application's own log lines. Without the local collector in between, each exported log line
+also carries the name of the source file and line that wrote it.
 
 ## Settings
 
@@ -95,7 +128,7 @@ database at most once every 15 seconds and never returns error detail. `GET /hea
 ## Limits
 
 - The app pushes its metrics. When it is stopped or asleep nothing arrives, and the "Application"
-  panel shows "Not reporting" about a minute later. A sleeping free-tier host looks the same as a crash.
+  panel shows "Not reporting" about a minute later (about two minutes on a hosted stack). A sleeping
+  free-tier host looks the same as a crash.
 - Totals on the dashboard count from when the app last started.
-- Nothing here is set up for the hosted service. To monitor it, the host needs `OTEL_ENABLED=true`
-  and an OTLP endpoint that is reachable from the internet, such as a hosted Grafana stack.
+- The hosted dashboards are private to the Grafana account that holds them.
