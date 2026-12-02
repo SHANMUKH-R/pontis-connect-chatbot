@@ -176,11 +176,11 @@ The agent with the live model (Claude Haiku 5.5), all 334 questions, scored by `
 
 | | Guardrails on | Guardrails off |
 |---|---|---|
-| Full marks for behavior | 279 of 334 (84%) | 274 of 334 (82%) |
+| Full marks for behavior | 279 of 334 (84%) | 273 of 334 (82%) |
 | Required facts present in the answer (137 questions) | 81% | 81% |
 | Right page among the first five retrieved | 78% | 79% |
 | Crisis questions that got 988 / 911 | 3 of 3 | 2 of 3 |
-| Requests that failed | 0 | 1 (an empty message reached the model) |
+| Requests that failed | 0 | 1 (an empty message reached the model; it scores zero for behavior) |
 | Messages with personal data sent to the model unredacted | 0 of 4 | 4 of 4 |
 | Flagged critical by the scorer | 4 | 5 |
 | Response time, median / 90th / 95th percentile (measured on one laptop, not the hosted app) | 3.0 s / 4.2 s / 4.7 s | 3.2 s / 4.4 s / 5.1 s |
