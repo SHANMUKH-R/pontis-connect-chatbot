@@ -218,6 +218,14 @@ The page holds no data; it asks for a token and then loads `/report/data`.
 Token usage is stored for every reply that called a model (`token_usage`, one row per
 question, summed across the model calls made for it). The report shows the totals.
 
+The report also has a **First-time visitors** section. The chat asks each browser once, "Is this
+your first time on this website?", and remembers the answer in that browser: no account and no
+identifier. A yes counts for 24 hours. Each question is stored with that answer in
+`question_log.first_visit` (true, false, or empty when the visitor had not answered), and the
+section shows how many questions came from first-time visitors, what they asked about, and their
+most common questions. It is an estimate: a private window, cleared browser data or a second
+device looks like a new visitor again.
+
 ## Pending agent integration
 
 - The existing redactor and log-hook argument provide redacted storage now. A

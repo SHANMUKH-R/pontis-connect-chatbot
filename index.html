@@ -237,6 +237,13 @@
     <div id="chat-scroll" class="chat-scroll">
       <p class="chat-welcome">Welcome to CONNECT! I can help you find information about municipal initiatives, reports, resources, and CONNECT programs. What would you like to know?</p>
       <p class="chat-notice">Your questions are sent to an AI model to write the answer and are saved to help improve this website. Email addresses, phone numbers, Social Security numbers and card numbers are removed first.</p>
+      <div id="chat-first-visit" class="chat-first-visit" hidden>
+        <p id="chat-first-visit-label">Is this your first time on this website?</p>
+        <div class="chat-first-visit-actions" role="group" aria-labelledby="chat-first-visit-label">
+          <button type="button" data-first-visit="yes">Yes</button>
+          <button type="button" data-first-visit="no">No</button>
+        </div>
+      </div>
       <div class="chat-suggestions" aria-label="Suggested questions">
         <button type="button">What does CONNECT do?</button>
         <button type="button">Where can I find climate action reports?</button>

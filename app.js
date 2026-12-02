@@ -90,6 +90,26 @@ let chatHistory = [];
 let responsePending = false;
 let activeChatRequest = null;
 
+// First-time visitors. The chat asks each browser once whether this is its first visit and
+// remembers the answer: no account and no identifier, only "yes" or "no" and when it was given.
+// A "yes" counts for 24 hours, so everything a newcomer asks on their first day is marked as such.
+const firstVisitPrompt = document.querySelector('#chat-first-visit');
+const firstVisitKey = 'connect-first-visit';
+const firstVisitWindowMs = 24 * 60 * 60 * 1000;
+let firstVisitAnswer = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(firstVisitKey) || 'null');
+  if (saved && typeof saved.isNew === 'boolean' && Number.isFinite(saved.at)) firstVisitAnswer = saved;
+} catch {
+  // Without browser storage the answer lasts for this page only.
+}
+
+// true: a newcomer inside their first day. false: not new, or the day has passed. null: not answered.
+function firstVisitFlag() {
+  if (!firstVisitAnswer) return null;
+  return firstVisitAnswer.isNew && Date.now() - firstVisitAnswer.at < firstVisitWindowMs;
+}
+
 // The chat API is on this page's origin unless the chat-api-base meta tag in index.html names another one.
 // A copy opened from this computer always uses the backend that served it, so local work never
 // depends on, or writes to, the hosted backend.
@@ -150,7 +170,7 @@ async function sendChatMessage(question, replyIndex, controller) {
   const response = await fetch(`${chatApiBase}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, history: asked.slice(-6) }),
+    body: JSON.stringify({ question, history: asked.slice(-6), first_visit: firstVisitFlag() }),
     signal: controller.signal
   });
   if (response.status === 404 || response.status === 405) return chatNotConnected;
@@ -296,6 +316,21 @@ chatRefresh.addEventListener('click', () => {
   chatStatus.textContent = 'New conversation started.';
   scrollToLatestMessage();
   chatInput.focus({ preventScroll: true });
+});
+
+firstVisitPrompt.hidden = firstVisitAnswer !== null;
+firstVisitPrompt.querySelectorAll('button').forEach(button => {
+  button.addEventListener('click', () => {
+    firstVisitAnswer = { isNew: button.dataset.firstVisit === 'yes', at: Date.now() };
+    try {
+      localStorage.setItem(firstVisitKey, JSON.stringify(firstVisitAnswer));
+    } catch {
+      // Kept in memory for this page when storage is unavailable.
+    }
+    firstVisitPrompt.hidden = true;
+    chatStatus.textContent = 'Thanks.';
+    chatInput.focus({ preventScroll: true });
+  });
 });
 
 chatLauncher.hidden = false;

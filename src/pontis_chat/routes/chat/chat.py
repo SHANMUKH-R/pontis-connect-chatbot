@@ -21,6 +21,9 @@ EarlierQuestion = Annotated[str, StringConstraints(max_length=2000)]
 class ChatRequest(BaseModel):
     question: str = Field(default="", max_length=4000)
     history: list[EarlierQuestion] = Field(default_factory=list, max_length=20)
+    # What the visitor answered to "Is this your first time on this website?": true for a
+    # newcomer inside their first day, false otherwise, absent when they have not answered.
+    first_visit: bool | None = None
 
 
 class Source(BaseModel):
@@ -45,7 +48,7 @@ def chat(body: ChatRequest, service: ChatServiceDep, db: DatabaseDep) -> ChatRes
     # it in the flags, and the guardrails-off evaluation arm has to see the question as typed.
     # PersistentChatService redacts what it stores in both cases.
     with db.begin():
-        reply = PersistentChatService(service, db).answer(body.question, body.history)
+        reply = PersistentChatService(service, db, first_visit=body.first_visit).answer(body.question, body.history)
     return ChatResponse(
         answer=reply.answer,
         sources=[Source(**source) for source in reply.sources],

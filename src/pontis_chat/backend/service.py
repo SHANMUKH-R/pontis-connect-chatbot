@@ -13,10 +13,17 @@ from pontis_chat.guardrails.checks import redact_pii
 
 
 class PersistentChatService(ChatService):
-    def __init__(self, base: ChatService, db: Session, session_id: UUID | None = None):
+    def __init__(
+        self,
+        base: ChatService,
+        db: Session,
+        session_id: UUID | None = None,
+        first_visit: bool | None = None,
+    ):
         super().__init__(base.kb, base.settings, base.client)
         self.db = db
         self.session_id = session_id
+        self.first_visit = first_visit
 
     def _log(self, question: str, ctx: ToolContext, reply: ChatReply) -> None:
         # Evaluation runs with LOG_EVIDENCE=true also need the answer and the passages the model
@@ -30,9 +37,10 @@ class PersistentChatService(ChatService):
             text("""
                 WITH logged AS (
                     INSERT INTO question_log
-                        (session_id, time, question, topic, answerable, status, mode, flags, sources)
+                        (session_id, time, question, topic, answerable, status, mode, flags, sources,
+                         first_visit)
                     VALUES (:session_id, :time, :question, :topic, :answerable, :status, :mode,
-                            CAST(:flags AS jsonb), CAST(:sources AS jsonb))
+                            CAST(:flags AS jsonb), CAST(:sources AS jsonb), :first_visit)
                     RETURNING id
                 )
                 INSERT INTO token_usage (question_log_id, input_tokens, output_tokens, model)
@@ -45,6 +53,7 @@ class PersistentChatService(ChatService):
                 "output_tokens": reply.output_tokens,
                 "model": self.settings.model_name,
                 "session_id": self.session_id,
+                "first_visit": self.first_visit,
                 "time": datetime.now(UTC),
                 "question": redact_pii(question)[0],
                 "topic": redact_pii(ctx.topic)[0] if ctx.topic else None,
