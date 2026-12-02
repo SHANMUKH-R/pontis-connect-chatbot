@@ -15,13 +15,11 @@ from pontis_chat.rag.documents import Chunk, load_chunks
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 _STOP = frozenset(
-    "the a an of to in on for and or with by from is are was were be been it its this that as at what "
-    "when where which who how does do did can could i you your our my me we they their there into "
-    "than then so if not no tell please any some have has had will would should".split()
+    ["the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "with", "by", "from", "is", "are", "was", "were", "be", "been", "it", "its", "this", "that", "as", "at", "what", "when", "where", "which", "who", "how", "does", "do", "did", "can", "could", "i", "you", "your", "our", "my", "me", "we", "they", "their", "there", "into", "than", "then", "so", "if", "not", "no", "tell", "please", "any", "some", "have", "has", "had", "will", "would", "should"]
 )
 # Questions like "What is X?" carry almost no searchable words when X is the organization itself,
 # because its name is on every page. Those questions are pointed at the overview pages instead.
-_DEFINITIONAL = re.compile(r"^\s*(so )?(what('s| is| are| does| exactly)|who (is|are)|tell me about|explain|describe)\b", re.I)
+_DEFINITIONAL = re.compile(r"^\s*(so )?(what('s| is| are| does| exactly)|who (is|are)|tell me about|explain|describe)\b", re.IGNORECASE)
 _DEFINITIONAL_TERMS = ("about", "overview", "mission")
 _COMMON_TERM_IDF = 1.0
 

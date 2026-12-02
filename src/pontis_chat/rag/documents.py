@@ -7,7 +7,7 @@ from pathlib import Path
 # Front-matter types that are meeting records rather than current site content.
 MEETING_TYPES = frozenset({"minutes", "agenda", "meeting_material"})
 
-_FRONT_MATTER_LINE = re.compile(r'^(\w+):\s*"?(.*?)"?\s*$', re.M)
+_FRONT_MATTER_LINE = re.compile(r'^(\w+):\s*"?(.*?)"?\s*$', re.MULTILINE)
 _HEADING = re.compile(r"^#{1,6}\s+(.*)$")
 
 

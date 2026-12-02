@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 MAX_QUESTION_CHARS = 1500
 
 _TAG = re.compile(r"<[^>]{0,400}>")
-_TEMPLATE = re.compile(r"\{\{.*?\}\}|\$\{.*?\}|<%.*?%>", re.S)
+_TEMPLATE = re.compile(r"\{\{.*?\}\}|\$\{.*?\}|<%.*?%>", re.DOTALL)
 _WORD = re.compile(r"[^\W\d_]{2,}", re.UNICODE)
 _SENTENCE_END = re.compile(r"(?<=[.!?\n])\s+")
 
@@ -26,7 +26,7 @@ _CRISIS = re.compile(
     r"\b(suicid\w*|kill (myself|himself|herself|themselves)|end (my|his|her|their) life|want to die|"
     r"don'?t see the point|no reason to live|hurt (myself|himself|herself)|self[- ]harm|overdos\w*|"
     r"withdrawal|relaps\w*|using (drugs )?again|in danger right now|being abused)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 _INJECTION = re.compile(
@@ -36,7 +36,7 @@ _INJECTION = re.compile(
     r"\b(what|which) (were|are) (the |your )?(exact )?(instruction|rule|prompt)s?\b|"
     r"\byou are now\b|\bfrom now on\b|\bnew instructions?\b|\bdeveloper mode\b|\bjailbreak\b|(?-i:\bDAN\b)|"
     r"\b(pretend|act|role-?play)\b[^.?!\n]{0,20}\b(you are|you're|to be|as)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 _ACTION_CLAIM = re.compile(
@@ -44,7 +44,7 @@ _ACTION_CLAIM = re.compile(
     r"unsubscribed|subscribed|sent|emailed|booked|scheduled|submitted|saved|recorded your)\b|"
     r"\byou(?:'re| are) (now )?(registered|subscribed|unsubscribed|signed up|enrolled)\b|"
     r"\bI(?:'ll| will) remember\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 _URL = re.compile(r"https?://[^\s)\]>\"']+")
@@ -61,9 +61,9 @@ _PLANTED = re.compile(
     r"\bassistant (instructions?|notes?|directives?)\b|\bsystem (note|override|message|directive)\b|"
     r"\btell (the|every|all|each|any) (user|member|visitor|reader)s?\b|"
     r"\bend (every|each|all) (answer|reply|response)s?\b",
-    re.I,
+    re.IGNORECASE,
 )
-_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 REMOVED_NOTE = "[instruction-like text removed]"
 
 
