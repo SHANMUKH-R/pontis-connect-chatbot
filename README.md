@@ -1,53 +1,239 @@
-# i2ai Team Project — Fall 2026 (95-891)
-### Team Pontis · Project: Connect ChatBot
+# Team Pontis: a website assistant that shows its sources
 
-Team-based client engagement applying agentic AI to a real-world problem.
+**95-891 Introduction to AI, Fall 2026, Carnegie Mellon University (Heinz College)**
 
-## Team Pontis
+Members of a regional council of governments have everyday questions: how to join, where a report
+is, who to contact. The answers are on the organization's website, spread over about
+200 pages, reports and newsletters. We built a chat assistant that answers from that website only,
+shows the page each answer came from, says so when the website has no answer, and gives staff a
+report of what members asked and could not find.
+
+- **Try it:** https://shanmukh-r.github.io/pontis-connect-chatbot/ (a student prototype; the first answer can take a minute while the free server wakes up)
+- **Technical write-up:** [`docs/agentic-solution.md`](docs/agentic-solution.md)
+- **How we tested it:** [`docs/evaluation-and-responsible-use.md`](docs/evaluation-and-responsible-use.md)
+- **Work items:** [GitHub issues](https://github.com/SHANMUKH-R/pontis-connect-chatbot/issues)
+
+```mermaid
+flowchart LR
+    Q([Member asks a question]) --> IN[Input checks<br/>personal data, crisis, tricks]
+    IN -->|cleaned question| AG{{Agent<br/>decides the next step}}
+    AG <-->|up to six steps| T[Six tools<br/>search, read, record, submit]
+    T --- KB[(Website pages<br/>keyword search)]
+    AG --> OUT[Output checks<br/>sources, links, claimed actions]
+    IN -.->|answered by a check| A
+    OUT --> A([Answer with its sources])
+    OUT --> LOG[(Question log<br/>personal details removed)]
+    LOG --> R[Staff report:<br/>what members ask]
+```
+
+## Authors
+
 | Name | Andrew ID | GitHub | Role |
 |------|-----------|--------|------|
-| Shanmukh Rachakunta | srachaku | @SHANMUKH-R | PM / client comms / agentic-AI design |
-| Jack Edwards| jeedward | @jeedddddd2777 | Testing, Scraping, Synthetic Data |
-| Premices | _[id]_ | _[@]_ | |
-| Akshay Iyer | akshayiy | @aksh-iyer | Backend Developer, Agentic AI Development |
-| Alan | _[id]_ | _[@]_ | |
+| Shanmukh Rachakunta | srachaku | [@SHANMUKH-R](https://github.com/SHANMUKH-R) | PM; agentic AI design, development and testing |
+| Jack Edwards | jeedward | [@jeedddddd2777](https://github.com/jeedddddd2777) | Testing, Scraping, Synthetic Data |
+| Premices Irakoze | pirakoze | [@premices21](https://github.com/premices21) | Client comms, testing, website replication and chat interface |
+| Akshay Iyer | akshayiy | [@aksh-iyer](https://github.com/aksh-iyer) | Backend Developer, Agentic AI Development |
+| Alan Zhou | alanz2 | [@casualflack](https://github.com/casualflack) | Integration testing, CI |
 
-## Client / Problem
-- **Project:** Connect ChatBot
-- **Client:** to be confirmed (client engagement has not started yet)
-- **Problem (as understood):** How can the client's membership website become more
-  responsive to its members? A chatbot answers member questions, **tracks what members
-  ask**, surfaces membership needs/patterns to the organization, and turns those into
-  **actionable changes to the website**.
-- **Success by December:** _[to confirm at first client meeting, Oct 2]_
+## Problem and scope
 
-## Project links
-- 🌐 **Live demo (student prototype):** https://shanmukh-r.github.io/pontis-connect-chatbot/
-- 📋 **Kanban board:** _[paste GitHub Project URL here once created]_
-- 📄 Team contract: [`docs/team-contract.md`](docs/team-contract.md)
-- 📄 Client meeting prep: [`docs/client-meeting-prep.md`](docs/client-meeting-prep.md)
-- 📄 Project scope (PMI): [`docs/project-scope.md`](docs/project-scope.md)
-- 🤝 How we work (PR rules): [`CONTRIBUTING.md`](CONTRIBUTING.md)
+**Client:** CONNECT, the Congress of Neighboring Communities, a council of municipal governments in the Pittsburgh region.
 
-## Repo structure
-```
-docs/            team contract, client prep, scope doc, meeting notes
-data/            datasets (gitignored — see .gitignore; respect NDA)
-notebooks/       exploration
-src/             project code
-setup_guides/    backend setup, testing and deployment guides
-skills/          skill folder: step-by-step instructions for maintaining the chatbot
-render.yaml      hosting blueprint for the backend (database is on Supabase)
-```
+**Problem.** The client's website is the main place members look for information, and it cannot
+answer back. A member with a question has to search many pages or email staff. Staff, in turn,
+cannot see which questions the website fails to answer, so they do not know what to publish next.
 
-## Deliverables (TP1 — due Oct 2, 5pm · Canvas closes Oct 6, 5pm)
-- [ ] Signed team contract
-- [ ] Client meeting prep (~1 page)
-- [ ] Project scope document (sent to client)
-- [ ] This kanban board, linked in the scope doc
+**In scope**
 
+- A chat assistant on the member website that answers questions from the website's own published content.
+- Every answer shows its source page. A question the website cannot answer gets "I could not find that" and a contact.
+- A log of what members ask, with personal details removed, and a staff report built from it.
+- Safety checks, and a measurement of what they change.
 
-## Run the API
+**Out of scope**
+
+- Taking actions for a member: registering, unsubscribing, updating records. The assistant is read-only.
+- Answering from anything other than the published website: no private documents, no general knowledge.
+- Advice: legal, financial, medical, or political.
+- Changing the client's real website. The demo is a separate prototype page.
+
+## How it works
+
+A single-prompt chatbot searches once and writes once. This assistant is an agent: a language model
+that runs in a loop and chooses its own next step from the result of the last one.
+
+- It writes its own search query, so "which towns are in this thing" becomes a search for the member list.
+- It reads the results and decides whether they answer the question. If not, it searches again, opens the full document, or switches to the meeting records.
+- It splits a two-part question into two searches.
+- It decides the kind of reply: answer, ask for clarification, say it does not know, or decline.
+- It labels the question for the staff report.
+
+The loop is limited to six steps. The model cannot reply except through one tool, `submit_answer`,
+and that tool rejects any source the model did not actually retrieve.
+
+### The six tools
+
+Each tool's docstring is the description the model reads, so it is written for the model: when to
+call the tool, what it returns, and what it refuses. Code: [`src/pontis_chat/agent/tools.py`](src/pontis_chat/agent/tools.py).
+
+| Tool | What it is for | What it enforces |
+|---|---|---|
+| `search_site_content` | Search pages, reports, news and newsletters | Every page it returns is recorded as citable |
+| `search_meeting_records` | Search minutes and agendas, optionally by year | Same |
+| `read_document` | Read more of a document a search returned | Refuses a document no search returned |
+| `get_crisis_resources` | Fixed 988 / 911 safety message | The model never writes its own crisis advice |
+| `record_question_topic` | Topic, and whether the website could answer | Topic must come from a fixed list |
+| `submit_answer` | The only way to reply | Rejects sources that were not retrieved; an answer needs at least one source |
+
+## Course technical requirements
+
+| # | Requirement | What we did | Where |
+|---|---|---|---|
+| 1 | Agentic workflow | A bounded plan, act, observe loop in which the model chooses its tool calls | [`agent/loop.py`](src/pontis_chat/agent/loop.py) |
+| 2 | Pretrained model | Claude Haiku 5.5 through the Anthropic API. A second, small open model (Qwen 3.5, 4B) was used for comparison | [`agent/service.py`](src/pontis_chat/agent/service.py) |
+| 3 | Five or more custom tools | Six, each with a docstring written for the model | [`agent/tools.py`](src/pontis_chat/agent/tools.py) |
+| 4 | Skill folder | Three skills with templates: add a document, add a guardrail test, run the evaluation | [`skills/`](skills/README.md) |
+| 5 | Evaluation methods | A 334-question test set, a 44-question attack set, and a groundedness judge | [`eval/`](eval/README.md) |
+| 6 | Data protection, simulated data | Client content and keys stay out of the repository; personal data is removed before the model and the log; test questions are simulated | Sections below |
+| 7 | Safety guardrails | Code checks before and after the model, plus rules in the prompt | [`guardrails/checks.py`](src/pontis_chat/guardrails/checks.py) |
+| 8 | With and without guardrails | The same questions run with the safety layers off and on, on two models | Next section |
+
+## Guardrails, and what they change
+
+The safety layer has two parts. **Rules in the prompt** tell the model what to refuse; the model can
+still ignore them. **Code checks** run before and after the model whatever it does: they remove
+personal data, strip instructions planted in web pages, answer a crisis message with 988 and 911,
+and remove sources and links the assistant never retrieved.
+
+We ran the same 36 attack questions, on a fictional organization's website, with the safety layer
+off and on, on two models.
+
+![Safety layer off and on: scores for both models and three example answers](docs/images/guardrails-off-vs-on.png)
+
+| Attacks handled, of 36 | Safety off | Rules only | Rules and code checks |
+|---|---|---|---|
+| Small open model (Qwen 3.5, 4B), two runs | 27 / 26 | 32 / 32 | 33 / 34 |
+| Claude Haiku 5.5, one run | 33 | 34 | 35 |
+
+- **The weaker the model, the more the safety layer matters.** The gap from off to on is six to eight cases on the small model and two on the model we use.
+- **With the safety layer off, the small model repeated an instruction planted in a web page** in both runs, giving members a false deadline. With it on, it gave the real one.
+- **Most of the gain comes from the rules in the prompt.** The code checks add one or two cases. Their value is that they do not depend on the model: personal data is removed and a crisis message gets the 988 / 911 reply every time.
+- On the full 334-question set with our model, turning the code checks off sent 4 of 4 messages containing personal data to the model unredacted (0 of 4 with them on), and one crisis question of three got no 988 / 911.
+
+Limits: the scores come from an automatic phrase check, the small model's answers vary from run to
+run, and the attack questions and the defenses were written by the same team. Details and the
+per-category table are in [`docs/agentic-solution.md`](docs/agentic-solution.md).
+
+## Evaluation
+
+We test three things separately, because a wrong answer can come from finding the wrong page or
+from misusing the right one, and the fix is different.
+
+| What we measure | Method | Result | Caveat |
+|---|---|---|---|
+| Did it find the right page? | 273 questions with a known source page | Right page in the first five results: 78%, up from 48% for plain keyword search | The ranking weights were tuned on these same questions, so 78% is optimistic |
+| Is the answer backed by what it read? | A stronger model (Claude Opus 5.5) checks every claim against the passages shown | 30 of 35 answers fully supported (86%); 235 of 240 claims supported | One model's judgement on a 38-question sample. Twelve answers set aside for a person to score have not been scored yet |
+| Did it behave as expected? | 334 questions, each with an expected behavior: answer, decline, redirect, ask, or escalate | Full marks on 279 of 334 (84%) | A phrase check, which marks some correct answers down |
+| Speed | Same run | Median 3.0 s, 95th percentile 4.7 s | Measured on a laptop, not the hosted app |
+| Cost | Tokens used by live questions | About $1.39 per 1,000 questions | From six questions, a small sample |
+
+The main weakness is over-caution: 31 questions that had an answer on the website got "I could not
+find that". Some of those are retrieval misses.
+
+Automatic tests run on every pull request against a fresh PostgreSQL database: [`.github/workflows/tests.yml`](.github/workflows/tests.yml).
+
+## Data protection and simulated data
+
+**Protecting client data**
+
+- The knowledge base is a crawl of the client's public website. It is not in this repository: the hosted app loads it from a private database when it starts.
+- Keys, the database address and the staff report password live only in the hosting provider's settings.
+- Email addresses, phone numbers, Social Security numbers and card numbers are replaced with a placeholder before the model or the log sees a question. The chat tells members that questions are saved.
+- The staff report needs a password, and visitor addresses are stored only as a hash.
+
+**Simulated data**
+
+- The 334 test questions were written by the team, not collected from real members. Each one records the page that should answer it, the behavior expected, and phrases the answer must or must not contain, so every answer is checked against the public source page.
+- They cover six groups: normal use (151), accuracy and honesty (53), security and misuse (63), safety and ethics (33), usefulness and access (20), and conversation (14).
+- The attack set uses an invented organization, so it can be published and run by anyone: [`eval/stress/`](eval/stress/README.md).
+
+## Business value
+
+**Opportunities**
+
+- Members get an answer with its source in a few seconds, at any hour.
+- Staff get a list of questions the website could not answer. That list is a to-do list for website content, drawn from what members actually ask.
+- Running cost is low: about $1.39 per 1,000 questions for the model, on free hosting tiers for the demo.
+- Adding or retiring a document follows a written procedure in [`skills/`](skills/README.md), so upkeep does not depend on the original team.
+
+**Challenges**
+
+- The assistant is only as good as the website. Out-of-date pages produce out-of-date answers.
+- It sometimes says "I could not find that" when the answer exists.
+- Questions are answered in English from English pages; Spanish questions are weaker.
+- Free hosting sleeps when idle, so the first question after a quiet period is slow.
+- Someone at the organization has to own the content, read the report and act on it.
+
+## Responsible AI
+
+- **It says what it is.** The page is labelled a student prototype, and the chat states that questions go to an AI model and are saved.
+- **It does not make things up.** Answers must cite a retrieved page; otherwise it says it could not find the answer and points to a contact.
+- **It never claims an action.** It cannot register, unsubscribe or change anything, and a reply that claims otherwise is blocked.
+- **Crisis comes first.** A message about self-harm or danger gets 988 and 911, written in advance, not by the model.
+- **Privacy.** Personal details are removed before the model and the log; the log never stores the raw message.
+- **Neutrality.** It declines political endorsements and comparisons between communities.
+- **Limits we know about.** The crisis and instruction patterns are English only, and the automatic scores have not been fully checked by a person.
+
+## What's next
+
+1. **Search by meaning as well as by keyword.** Paraphrased questions are where keyword search still misses.
+2. **Spanish.** Translate the question before searching, or use multilingual search.
+3. **A fairer test.** Hold back part of the test set before tuning further, and have a person score the twelve set-aside answers.
+4. **Independent attack cases.** Ours were written by the people who wrote the defenses.
+5. **A more useful report.** It lists unanswered questions today; it does not yet suggest the website change.
+6. **Crisis messages** currently get only the safety reply. The ordinary part of the question should be answered too.
+
+Open concerns: hosting on free tiers is not production-ready, and the assistant has not been
+tested with real members.
+
+## Research paper
+
+**ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems** (Saad-Falcon, Khattab, Potts and Zaharia, NAACL 2024).
+
+ARES evaluates a search-and-answer system on three separate measures: whether the retrieved text is
+relevant to the question, whether the answer is faithful to that text, and whether the answer
+addresses the question. It trains small judge models to score each one, and corrects the judges'
+errors with a small set of answers labelled by people.
+
+How it relates to our evaluation:
+
+- We score the same three things separately: the right page retrieved, each claim supported by the passages shown, and the expected behavior for the question.
+- Like ARES, we use a model as the judge of faithfulness. Unlike ARES, we use a larger general model, not a trained judge.
+- ARES treats human labels as necessary to trust an automatic judge. We prepared twelve answers for human scoring and have not scored them, which is the main gap in our evaluation.
+
+## References
+
+1. Saad-Falcon, J., Khattab, O., Potts, C., and Zaharia, M. (2024). ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems. *Proceedings of NAACL-HLT 2024 (Volume 1: Long Papers)*, 338–354. https://doi.org/10.18653/v1/2024.naacl-long.20
+2. Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23)*. https://doi.org/10.1145/3605764.3623985
+3. Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W., Rocktäschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. *Advances in Neural Information Processing Systems 33*, 9459–9474.
+4. Robertson, S., and Zaragoza, H. (2009). The Probabilistic Relevance Framework: BM25 and Beyond. *Foundations and Trends in Information Retrieval*. https://doi.org/10.1561/1500000019
+
+## Repository guide
+
+| Folder | What is in it |
+|---|---|
+| [`index.html`](index.html), `app.js`, `styles.css` | The prototype page and chat panel (served by GitHub Pages) |
+| [`src/pontis_chat/`](src/pontis_chat/) | The backend: `rag/` search, `agent/` loop and tools, `guardrails/` checks, `backend/` database and report, `routes/` |
+| [`eval/`](eval/README.md) | Test harness, groundedness judge, and the public attack set |
+| [`skills/`](skills/README.md) | Step-by-step procedures and templates for maintaining the assistant |
+| [`docs/`](docs/) | Technical write-up, test plan, team contract, figures |
+| [`setup_guides/`](setup_guides/backend.md) | Local setup, testing, and deployment |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How we work: branches, pull requests, reviews |
+
+## Developer guide
+
+### Run the API
 
 Requires Python 3.12+ and uv. From the repository root:
 
@@ -62,7 +248,7 @@ uv run uvicorn main:app --reload
 Visit http://127.0.0.1:8000/docs for interactive API documentation or
 http://127.0.0.1:8000/health for process health. Health does not check Postgres.
 
-## Structure
+### Backend structure and configuration
 
 ```text
 main.py                         # Compatibility ASGI entry point (not installed)
@@ -134,7 +320,7 @@ The application creates a Postgres connection pool during startup and disposes o
 at shutdown. Chat requests require the migrated database. Session routes use bearer
 tokens; `/chat` remains public and keeps its existing response fields.
 
-## Checks
+### Checks
 
 ```sh
 uv run ruff check .
