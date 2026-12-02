@@ -82,10 +82,13 @@ const chatSend = document.querySelector('#chat-send');
 const chatMessages = document.querySelector('#chat-messages');
 const chatScroll = document.querySelector('#chat-scroll');
 const chatStatus = document.querySelector('#chat-status');
+const chatExpand = document.querySelector('#chat-expand');
+const chatRefresh = document.querySelector('#chat-refresh');
 const suggestedQuestions = document.querySelectorAll('.chat-suggestions button');
 const chatStorageKey = 'connect-assistant-history';
 let chatHistory = [];
 let responsePending = false;
+let activeChatRequest = null;
 
 // The chat API is on this page's origin unless the chat-api-base meta tag in index.html names another one.
 // A copy opened from this computer always uses the backend that served it, so local work never
@@ -140,7 +143,7 @@ function appendAnswerText(paragraph, text) {
 }
 
 // Response: { answer: string, sources: [{ title, url }], status: 'ok' | 'unavailable' | 'error' }.
-async function sendChatMessage(question, replyIndex) {
+async function sendChatMessage(question, replyIndex, controller) {
   // Earlier questions give a follow-up like "Who is eligible?" its context.
   const asked = chatHistory.slice(0, replyIndex).filter(message => message.role === 'user').map(message => message.answer);
   if (asked.at(-1) === question) asked.pop();
@@ -148,7 +151,7 @@ async function sendChatMessage(question, replyIndex) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question, history: asked.slice(-6) }),
-    signal: AbortSignal.timeout(chatRequestTimeoutMs)
+    signal: controller.signal
   });
   if (response.status === 404 || response.status === 405) return chatNotConnected;
   if (!response.ok) throw new Error(`Chat request failed with status ${response.status}`);
@@ -222,6 +225,9 @@ async function submitChatMessage(question, retryIndex = null) {
   question = question.trim();
   if (!question || question.length > 2000 || responsePending) return;
   responsePending = true;
+  const controller = new AbortController();
+  activeChatRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), chatRequestTimeoutMs);
   if (retryIndex === null) {
     const message = { role: 'user', answer: question };
     chatHistory.push(message);
@@ -236,13 +242,18 @@ async function submitChatMessage(question, retryIndex = null) {
 
   let response;
   try {
-    response = await sendChatMessage(question, replyIndex);
+    response = await sendChatMessage(question, replyIndex, controller);
     if (!response || typeof response.answer !== 'string' || !['ok', 'unavailable', 'error'].includes(response.status)) {
       throw new Error('Invalid assistant response');
     }
   } catch {
     response = { answer: 'We couldn’t load a response. Please try again.', sources: [], status: 'error' };
+  } finally {
+    clearTimeout(timeout);
   }
+  // Refresh can start another conversation while this request is still settling.
+  if (activeChatRequest !== controller) return;
+  activeChatRequest = null;
   const message = { role: 'assistant', answer: response.answer, sources: response.sources, status: response.status, retryQuestion: question };
   chatHistory[replyIndex] = message;
   renderChatMessage(message, replyIndex);
@@ -255,6 +266,31 @@ async function submitChatMessage(question, retryIndex = null) {
 function closeChat() {
   chatDialog.close();
 }
+
+function setChatExpanded(expanded) {
+  chatDialog.classList.toggle('is-expanded', expanded);
+  chatExpand.setAttribute('aria-expanded', String(expanded));
+  chatExpand.setAttribute('aria-label', expanded ? 'Collapse chat' : 'Expand chat');
+  chatExpand.title = expanded ? 'Collapse chat' : 'Expand chat';
+}
+
+chatExpand.addEventListener('click', () => {
+  setChatExpanded(chatExpand.getAttribute('aria-expanded') !== 'true');
+});
+
+chatRefresh.addEventListener('click', () => {
+  activeChatRequest?.abort();
+  activeChatRequest = null;
+  responsePending = false;
+  chatHistory = [];
+  chatMessages.replaceChildren();
+  chatInput.value = '';
+  saveChatHistory();
+  updateChatControls();
+  chatStatus.textContent = 'New conversation started.';
+  scrollToLatestMessage();
+  chatInput.focus({ preventScroll: true });
+});
 
 chatLauncher.hidden = false;
 chatLauncher.addEventListener('click', () => {
@@ -277,7 +313,12 @@ chatDialog.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
-    closeChat();
+    if (chatDialog.classList.contains('is-expanded')) {
+      setChatExpanded(false);
+      chatExpand.focus({ preventScroll: true });
+    } else {
+      closeChat();
+    }
   }
 });
 chatInput.addEventListener('input', updateChatControls);
