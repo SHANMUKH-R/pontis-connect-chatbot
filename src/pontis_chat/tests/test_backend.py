@@ -234,6 +234,55 @@ def test_a_refused_request_is_logged_without_the_visitor_address(backend, caplog
     assert not any("203.0.113.77" in record.getMessage() for record in caplog.records)
 
 
+def test_concurrent_requests_cannot_overspend_the_limit(backend):
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+
+    from pontis_chat.backend.limits import enforce_limits
+
+    _, app, _ = backend
+    config = app.state.app_config.model_copy(update={"requests_per_minute": 5})
+    request = SimpleNamespace(client=SimpleNamespace(host="198.51.100.20"), headers={})
+
+    def attempt(_):
+        with Session(app.state.database_engine) as session:
+            try:
+                enforce_limits(request, session, config)
+            except HTTPException:
+                return False
+            return True
+
+    # Thirty requests arrive ten at a time. However they interleave, exactly five are let through.
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        allowed = list(pool.map(attempt, range(30)))
+
+    assert sum(allowed) == 5
+
+
+def test_one_chat_request_makes_three_database_statements(backend):
+    from sqlalchemy import event
+
+    client, app, _ = backend
+    client.post("/chat", json=ASK)  # the first request also opens the connection
+    seen = []
+
+    def record(connection, cursor, statement, parameters, context, executemany):
+        seen.append(" ".join(statement.split())[:40])
+
+    event.listen(app.state.database_engine, "before_cursor_execute", record)
+    try:
+        assert client.post("/chat", json=ASK).status_code == 200
+    finally:
+        event.remove(app.state.database_engine, "before_cursor_execute", record)
+
+    # The lock, the limit check and reservation, and the question log. Each extra statement is a
+    # network round trip to the database, paid on every question.
+    assert len(seen) == 3, seen
+
+
 def test_session_message_reports_redaction_and_stores_no_personal_data(backend):
     client, app, _ = backend
     created = client.post("/sessions").json()

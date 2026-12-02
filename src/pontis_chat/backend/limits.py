@@ -2,7 +2,7 @@
 
 import hashlib
 import logging
-from datetime import UTC, timedelta
+from datetime import timedelta
 
 from fastapi import HTTPException, Request
 from sqlalchemy import text
@@ -34,6 +34,42 @@ def _refused(limit: str, from_proxy: bool) -> None:
     metrics.rate_limited(limit)
 
 
+# One statement does the cleanup, the counting and the reservation, so a request costs two database
+# round trips here instead of seven. It runs after the lock below, never in the same statement: a
+# statement sees the table as it was when the statement began, so counting in the statement that
+# takes the lock could miss a row another request committed while this one waited.
+RESERVE = text(
+    """
+    WITH clock AS (SELECT clock_timestamp() AS now),
+    bounds AS (
+        SELECT now, date_trunc('day', now, 'UTC') AS today, now - interval '60 seconds' AS cutoff FROM clock
+    ),
+    purged AS (
+        DELETE FROM request_budget USING bounds WHERE request_budget.time < LEAST(bounds.today, bounds.cutoff)
+    ),
+    counts AS (
+        SELECT
+            count(*) FILTER (WHERE b.ip_hash = :ip AND b.time > bounds.cutoff) AS recent,
+            min(b.time) FILTER (WHERE b.ip_hash = :ip AND b.time > bounds.cutoff) AS oldest,
+            count(*) FILTER (WHERE b.time >= bounds.today) AS daily,
+            count(*) FILTER (WHERE b.ip_hash = :ip AND b.time >= bounds.today) AS visitor_daily
+        FROM bounds LEFT JOIN request_budget b ON b.time >= LEAST(bounds.today, bounds.cutoff)
+    ),
+    reserved AS (
+        INSERT INTO request_budget (ip_hash, time)
+        SELECT :ip, bounds.now FROM bounds, counts
+        WHERE counts.recent < :per_minute
+          AND counts.daily < :daily_cap
+          AND (NOT CAST(:from_proxy AS boolean) OR counts.visitor_daily < :visitor_cap)
+        RETURNING 1
+    )
+    SELECT bounds.now, bounds.today, counts.recent, counts.oldest, counts.daily, counts.visitor_daily,
+           EXISTS (SELECT 1 FROM reserved) AS reserved
+    FROM bounds, counts
+    """
+)
+
+
 def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> None:
     address, from_proxy = visitor_address(request, config.client_ip_header)
     ip_hash = hashlib.sha256(address.encode()).hexdigest()
@@ -41,52 +77,24 @@ def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> N
         # Serialize the short reservation transaction so concurrent workers cannot
         # overspend either budget. The model call runs after this lock is released.
         db.execute(text("SELECT pg_advisory_xact_lock(72419283)"))
-        now = db.scalar(text("SELECT clock_timestamp()"))
-        today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-        cutoff = now - timedelta(seconds=60)
-        db.execute(
-            text("DELETE FROM request_budget WHERE time < :cutoff"),
-            {"cutoff": min(today, cutoff)},
-        )
-        recent = db.execute(
-            text(
-                "SELECT count(*), min(time) FROM request_budget WHERE ip_hash = :ip AND time > :cutoff"
-            ),
-            {"ip": ip_hash, "cutoff": cutoff},
+        row = db.execute(
+            RESERVE,
+            {
+                "ip": ip_hash,
+                "per_minute": config.requests_per_minute,
+                "daily_cap": config.daily_request_cap,
+                # Without a proxy-reported address every visitor shares one bucket, and a per-visitor
+                # daily cap would cap the whole site, so it applies only to reported addresses.
+                "from_proxy": from_proxy,
+                "visitor_cap": config.daily_requests_per_visitor,
+            },
         ).one()
-        daily = db.scalar(
-            text("SELECT count(*) FROM request_budget WHERE time >= :today"),
-            {"today": today},
-        )
-        if recent[0] >= config.requests_per_minute:
-            retry = max(
-                1, int((recent[1] + timedelta(seconds=60) - now).total_seconds()) + 1
-            )
+        if row.reserved:
+            return
+        if row.recent >= config.requests_per_minute:
+            retry = max(1, int((row.oldest + timedelta(seconds=60) - row.now).total_seconds()) + 1)
             _refused("per_minute", from_proxy)
-            raise HTTPException(
-                429,
-                "Too many requests. Try again shortly.",
-                headers={"Retry-After": str(retry)},
-            )
-        # Without a proxy-reported address every visitor shares one bucket, and a per-visitor
-        # daily cap would cap the whole site, so it applies only to reported addresses.
-        visitor_daily = (
-            db.scalar(
-                text("SELECT count(*) FROM request_budget WHERE ip_hash = :ip AND time >= :today"),
-                {"ip": ip_hash, "today": today},
-            )
-            if from_proxy
-            else 0
-        )
-        if daily >= config.daily_request_cap or visitor_daily >= config.daily_requests_per_visitor:
-            retry = max(1, int((today + timedelta(days=1) - now).total_seconds()) + 1)
-            _refused("daily" if daily >= config.daily_request_cap else "visitor_daily", from_proxy)
-            raise HTTPException(
-                429,
-                "Daily request budget exhausted.",
-                headers={"Retry-After": str(retry)},
-            )
-        db.execute(
-            text("INSERT INTO request_budget (ip_hash, time) VALUES (:ip, :time)"),
-            {"ip": ip_hash, "time": now},
-        )
+            raise HTTPException(429, "Too many requests. Try again shortly.", headers={"Retry-After": str(retry)})
+        retry = max(1, int((row.today + timedelta(days=1) - row.now).total_seconds()) + 1)
+        _refused("daily" if row.daily >= config.daily_request_cap else "visitor_daily", from_proxy)
+        raise HTTPException(429, "Daily request budget exhausted.", headers={"Retry-After": str(retry)})
