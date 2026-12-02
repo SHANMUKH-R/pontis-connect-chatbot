@@ -1,6 +1,7 @@
 """Postgres-backed limits shared by workers and preserved across restarts."""
 
 import hashlib
+import logging
 from datetime import UTC, timedelta
 
 from fastapi import HTTPException, Request
@@ -8,6 +9,9 @@ from sqlalchemy import text
 
 from pontis_chat.backend.database import DatabaseDep
 from pontis_chat.dependency_injectors import AppConfigDep
+from pontis_chat.observability import event, metrics
+
+logger = logging.getLogger(__name__)
 
 
 def visitor_address(request: Request, header: str) -> tuple[str, bool]:
@@ -22,6 +26,12 @@ def visitor_address(request: Request, header: str) -> tuple[str, bool]:
     if reported:
         return reported[:64], True
     return (request.client.host if request.client else "unknown"), False
+
+
+def _refused(limit: str, from_proxy: bool) -> None:
+    # Which limit, and whether the visitor's own address was known. Never the address.
+    event(logger, logging.WARNING, "request_refused", limit=limit, visitor_address_known=from_proxy)
+    metrics.rate_limited(limit)
 
 
 def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> None:
@@ -52,6 +62,7 @@ def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> N
             retry = max(
                 1, int((recent[1] + timedelta(seconds=60) - now).total_seconds()) + 1
             )
+            _refused("per_minute", from_proxy)
             raise HTTPException(
                 429,
                 "Too many requests. Try again shortly.",
@@ -69,6 +80,7 @@ def enforce_limits(request: Request, db: DatabaseDep, config: AppConfigDep) -> N
         )
         if daily >= config.daily_request_cap or visitor_daily >= config.daily_requests_per_visitor:
             retry = max(1, int((today + timedelta(days=1) - now).total_seconds()) + 1)
+            _refused("daily" if daily >= config.daily_request_cap else "visitor_daily", from_proxy)
             raise HTTPException(
                 429,
                 "Daily request budget exhausted.",

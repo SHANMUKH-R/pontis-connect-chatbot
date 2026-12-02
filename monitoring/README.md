@@ -1,0 +1,101 @@
+# Monitoring
+
+Metrics and logs for the chatbot backend, shown on two Grafana dashboards.
+
+```
+app  --OTLP-->  OpenTelemetry Collector  -->  Prometheus (metrics)  --+
+                                         -->  Loki (logs)  -----------+-->  Grafana
+```
+
+It is **off by default**. The app exports nothing unless it is started with `OTEL_ENABLED=true`, so
+a deployment that does not ask for monitoring behaves exactly as before.
+
+| Health and performance | Logs |
+|---|---|
+| ![Metrics dashboard](../docs/images/monitoring-metrics.png) | ![Logs dashboard](../docs/images/monitoring-logs.png) |
+
+Both screenshots are from a local run on a fictional test website with a small local model.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `docker-compose.yaml` | Starts the four services below on this computer only |
+| `otel-collector.yaml` | The collector: receives what the app sends, passes metrics to Prometheus and logs to Loki |
+| `prometheus.yaml` | Prometheus: reads the metrics from the collector every 15 seconds |
+| `grafana/provisioning/datasources/datasources.yaml` | Tells Grafana where Prometheus and Loki are |
+| `grafana/provisioning/dashboards/dashboards.yaml` | Tells Grafana to load the dashboards in `grafana/dashboards/` |
+| `grafana/dashboards/pontis-metrics.json` | Dashboard 1: health and performance (Prometheus) |
+| `grafana/dashboards/pontis-logs.json` | Dashboard 2: logs by level (Loki) |
+| `grafana/build_dashboards.py` | Regenerates the two dashboard files. Edit this, not the JSON |
+
+In the app: `src/pontis_chat/observability/` (logging, metrics, export) and
+`src/pontis_chat/backend/health.py` (the database check behind `/health/db`).
+
+## Run it locally
+
+```sh
+docker compose -f monitoring/docker-compose.yaml up -d
+
+OTEL_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
+  uv run uvicorn main:app --port 8010
+```
+
+Open http://127.0.0.1:3000. No sign-in is needed to view. Ask the chat a few questions and the
+panels fill in within about 30 seconds.
+
+Stop it with `docker compose -f monitoring/docker-compose.yaml down`.
+
+## Settings
+
+All read from the process environment, not from `.env`, because they take effect before the app
+loads its settings.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOG_LEVEL` | `INFO` | `DEBUG` adds a line for every agent step and tool call. `ERROR` keeps only failures |
+| `OTEL_ENABLED` | `false` | `true` exports metrics and application logs |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | Where to send them: the local collector, or a hosted OTLP gateway |
+| `OTEL_EXPORTER_OTLP_HEADERS` | unset | Credentials for a hosted gateway. A secret: set it in the host's settings, never in a file |
+| `OTEL_SERVICE_NAME` | `pontis-chat` | The name the dashboards filter on |
+
+## What is logged, and what never is
+
+Every line is `event=<name> key=value ...`. Levels:
+
+- **ERROR**: an answer failed (`chat_failed`), the database did not answer (`database_ping_failed`, `database_unavailable`).
+- **WARNING**: a request was refused by a limit (`request_refused`), the staff report was refused (`report_refused`), the model was unreachable.
+- **INFO**: one line per answered question (`chat_answered`), start and stop, the report being served.
+- **DEBUG**: each agent step and tool call (`agent_step`, `tool_result`), each database ping.
+
+No log line, at any level, contains the member's question, earlier questions, the answer, a search
+query, tool input or output, a token, or a visitor address. Lines carry names, counts, flags and
+durations only. `tests/test_observability.py` checks this.
+
+Only the application's own log lines are exported. The web server's access log, which includes
+visitor addresses, stays on the console.
+
+## What is measured
+
+| Metric | Meaning |
+|---|---|
+| `pontis_app_up` | 1 while the app is running and reporting |
+| `pontis_db_up`, `pontis_db_ping_duration_seconds` | Whether the database answered the last ping, and how long it took |
+| `pontis_chat_requests_total` | Questions, by mode, status, reply type, and whether the website could answer |
+| `pontis_chat_duration_seconds` | Time to answer one question |
+| `pontis_chat_topics_total`, `pontis_chat_flags_total` | Questions by topic; safety checks that fired |
+| `pontis_chat_tokens_total` | Model tokens, input and output |
+| `pontis_requests_rate_limited_total` | Requests refused, by which limit |
+| `pontis_kb_passages` | Passages in the search index |
+| `http_server_duration_milliseconds` | Response time for every address, from the FastAPI instrumentation |
+
+`GET /health/db` returns `{"status": "Ok"}` or 503 `{"status": "Unavailable"}`. It checks the
+database at most once every 15 seconds and never returns error detail. `GET /health` is unchanged.
+
+## Limits
+
+- The app pushes its metrics. When it is stopped or asleep nothing arrives, and the "Application"
+  panel shows "Not reporting" about a minute later. A sleeping free-tier host looks the same as a crash.
+- Totals on the dashboard count from when the app last started.
+- Nothing here is set up for the hosted service. To monitor it, the host needs `OTEL_ENABLED=true`
+  and an OTLP endpoint that is reachable from the internet, such as a hosted Grafana stack.

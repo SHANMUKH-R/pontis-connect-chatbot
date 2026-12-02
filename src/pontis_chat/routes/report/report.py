@@ -1,3 +1,4 @@
+import logging
 import secrets
 from pathlib import Path
 from typing import Annotated
@@ -8,6 +9,9 @@ from fastapi.responses import FileResponse
 from pontis_chat.backend.database import DatabaseDep
 from pontis_chat.backend.report import build_report
 from pontis_chat.dependency_injectors import AppConfigDep
+from pontis_chat.observability import event
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["report"])
 
@@ -40,10 +44,13 @@ def report_data(
         else ""
     )
     if not secrets.compare_digest(supplied.encode(), expected.encode()):
+        event(logger, logging.WARNING, "report_refused", token_supplied=bool(supplied))
         raise HTTPException(
             401,
             "Wrong or missing report token.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     response.headers["Cache-Control"] = "no-store"
-    return build_report(db, days)
+    report = build_report(db, days)
+    event(logger, logging.INFO, "report_served", days=days, questions=report["total"])
+    return report

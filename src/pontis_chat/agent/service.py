@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -17,9 +18,17 @@ from pontis_chat.agent.providers import ModelUnavailable, OpenAICompatibleClient
 from pontis_chat.agent.tools import ToolContext
 from pontis_chat.guardrails import InputVerdict, check_input, check_output
 from pontis_chat.guardrails.checks import redact_pii
+from pontis_chat.observability import event, metrics
 from pontis_chat.rag import KnowledgeBase
 
 logger = logging.getLogger(__name__)
+
+
+def _reply_type(reply: "ChatReply") -> str:
+    for flag in reply.flags:
+        if flag.startswith("reply_type:"):
+            return flag.split(":", 1)[1]
+    return {"guardrail": "safety_check", "retrieval_only": "excerpt"}.get(reply.mode, "none")
 
 DONT_KNOW = "I couldn't find that in the organization's published content. Please contact staff directly."
 TEMPORARILY_DOWN = "The assistant is temporarily unavailable. Please try again in a moment."
@@ -79,6 +88,7 @@ class ChatService:
         self.client = client
 
     def answer(self, question: str, history: list[str] | None = None) -> ChatReply:
+        started = time.perf_counter()
         history = [turn for turn in (history or []) if isinstance(turn, str)]
         org = self.settings.org_name
         if self.settings.guardrails:
@@ -112,7 +122,40 @@ class ChatService:
             reply.flags += list(checked.flags)
 
         self._log(verdict.question, ctx, reply)
+        self._observe(ctx, reply, time.perf_counter() - started)
         return reply
+
+    def _observe(self, ctx: ToolContext, reply: ChatReply, seconds: float) -> None:
+        """Log and measure one answered question. Never its text: names, counts and timings only."""
+        reply_type = _reply_type(reply)
+        fields = {
+            "mode": reply.mode,
+            "status": reply.status,
+            "reply_type": reply_type,
+            "topic": ctx.topic,
+            "answerable": ctx.answerable,
+            "duration_ms": round(seconds * 1000),
+            "sources": len(reply.sources),
+            "passages_shown": len(ctx.evidence),
+            "input_tokens": reply.input_tokens,
+            "output_tokens": reply.output_tokens,
+            "flags": metrics.flag_names(reply.flags),
+        }
+        if reply.status == "error":
+            event(logger, logging.ERROR, "chat_failed", **fields)
+        else:
+            event(logger, logging.INFO, "chat_answered", **fields)
+        metrics.chat_answered(
+            mode=reply.mode,
+            status=reply.status,
+            reply_type=reply_type,
+            topic=ctx.topic,
+            answerable=ctx.answerable,
+            seconds=seconds,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
+            flags=reply.flags,
+        )
 
     def _agent_reply(self, ctx: ToolContext, question: str, history: list[str]) -> ChatReply:
         settings = self.settings
@@ -195,7 +238,16 @@ def get_chat_service() -> ChatService:
     settings = ChatSettings()
     kb = KnowledgeBase.from_directory(settings.knowledge_base_dir)
     client = build_client(settings)
-    logger.info("chat service ready: %d chunks, mode=%s", len(kb.chunks), "agent" if client else "retrieval_only")
+    event(
+        logger,
+        logging.INFO,
+        "chat_service_ready",
+        passages=len(kb.chunks),
+        mode="agent" if client else "retrieval_only",
+        model=settings.model_name if client else None,
+        guardrails=settings.guardrails,
+    )
+    metrics.watch_knowledge_base(lambda: len(kb.chunks))
     return ChatService(kb, settings, client)
 
 

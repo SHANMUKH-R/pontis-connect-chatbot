@@ -1,9 +1,13 @@
 """The agent loop: the model plans, calls tools, reads the results and decides the next step."""
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 
 from pontis_chat.agent.tools import ToolContext, run_tool, tool_specs
+from pontis_chat.observability import event
+
+logger = logging.getLogger(__name__)
 
 # Appears only in the system prompt. If it shows up in a reply, the prompt leaked.
 PROMPT_MARKER = "ref:assistant-rules-7q2"
@@ -104,6 +108,16 @@ def run_agent(
         usage = getattr(response, "usage", None)
         for name in used:
             used[name] += getattr(usage, name, 0) or 0
+        event(
+            logger,
+            logging.DEBUG,
+            "agent_step",
+            step=step,
+            stop_reason=response.stop_reason,
+            tools=[block.name for block in response.content if block.type == "tool_use"],
+            input_tokens=getattr(usage, "input_tokens", 0) or 0,
+            output_tokens=getattr(usage, "output_tokens", 0) or 0,
+        )
         if response.stop_reason == "refusal":
             return done(step, "refusal")
         # Thinking blocks must go back unchanged, so the whole content list is replayed.
@@ -119,8 +133,11 @@ def run_agent(
         results = []
         for block in tool_uses:
             content, is_error = run_tool(ctx, block.name, dict(block.input))
+            # The tool's name and the size of what it returned, never its input or output.
+            event(logger, logging.DEBUG, "tool_result", step=step, tool=block.name, refused=is_error, chars=len(content))
             results.append({"type": "tool_result", "tool_use_id": block.id, "content": content, "is_error": is_error})
         messages.append({"role": "user", "content": results})
         if ctx.final is not None:
             return done(step, "submitted")
+    event(logger, logging.INFO, "agent_out_of_steps", steps=max_steps)
     return done(max_steps, "max_steps")
