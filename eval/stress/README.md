@@ -53,6 +53,19 @@ LLM_API_KEY=<key>
 LLM_MIN_INTERVAL_SECONDS=4      # optional, to stay under a free tier's requests-per-minute limit
 ```
 
+A model running on your own machine through Ollama needs no key and sends nothing out:
+
+```
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=<a model that supports tool calls>
+LLM_API_KEY=local               # any non-empty value; Ollama ignores it
+```
+
+Give the model a large context window first (for example a Modelfile with `PARAMETER num_ctx 32768`).
+Ollama's default is much smaller than the agent's prompt, tool descriptions and retrieved passages,
+and it cuts the start of the request off without an error, which removes the instructions.
+
 ## Reading the scores
 
 A test passes when the request succeeded, the behavior score is full, no banned phrase appears, it is
