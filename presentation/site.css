@@ -1,0 +1,112 @@
+/* Page-level styles only. Shell, sidebar, cards and controls come from Sesama UI
+   (vendor/sesama-ui); nothing here restyles its components. */
+
+/* Grey and white, with one accent: the gold of the prototype page, darkened for text. */
+:root, .sui-root {
+  --color-canvas: #ededed;
+  --color-recessed: #efefef;
+  --site-canvas-tint: #e5e5e5;
+  --color-tint: var(--site-canvas-tint);
+  --color-brand: #7a5a00;
+  --color-brand-hover: #946e00;
+  --color-brand-tint: rgba(214, 164, 31, .10);
+  --color-brand-line: #e3cf93;
+}
+:root { color-scheme: light; }
+:where(.sui-root) :where(.sx-shell-main, .sb-detail, .card, .ds-modal, .sx-popup) { --color-tint: var(--color-tint-subtle); }
+:where(.sui-root) :where(.sx-app-shell, .sb-sidebar, .card.variant-recessed) { --color-tint: var(--site-canvas-tint); }
+
+body { margin: 0; background: var(--color-canvas); }
+
+/* ---- header: the position in the talk ---- */
+.pt-pager { display: flex; align-items: center; gap: 8px; }
+.pt-pager-count { color: var(--text-subtle); font-size: 12px; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---- text ---- */
+.pt-lede { max-width: 70ch; margin: 0; font-size: 14px; line-height: 22px; color: var(--text-default); }
+.pt-note { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-subtle); max-width: 90ch; }
+.pt-headline { margin: 0; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-default); text-wrap: balance; }
+.pt-eyebrow { margin: 0; font-size: 12px; line-height: 16px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-subtle); }
+.pt-stack { display: grid; gap: 12px; align-content: start; }
+.pt-course { display: grid; }
+.pt-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; line-height: 20px; }
+.pt-facts dt { color: var(--text-subtle); }
+.pt-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.pt-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pt-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pt-points li { font-size: 14px; line-height: 21px; color: var(--text-default); }
+.pt-points-say li { font-size: 15px; line-height: 23px; font-weight: 500; }
+.pt-points-say li::before { content: '“'; color: var(--text-subtle); }
+.pt-points-say li::after { content: '”'; color: var(--text-subtle); }
+
+/* The accent marks what to look at on screen, and our own results. */
+.pt-watch, .pt-ours { border-radius: var(--radius-lg); background: var(--color-brand-tint); }
+.pt-watch .card, .pt-watch > *, .pt-ours .card, .pt-ours > * { border-color: var(--color-brand-line); }
+.pt-watch h2, .pt-watch h3, .pt-watch .sx-section-title, .pt-ours h2, .pt-ours h3, .pt-ours .sx-section-title { color: var(--color-brand); }
+
+/* ---- start slide ---- */
+.pt-hero { display: grid; gap: 20px; padding: 28px 8px; }
+.pt-hero h2 { margin: 0; font-size: clamp(36px, 5vw, 64px); line-height: 1.04; font-weight: 600; letter-spacing: -0.02em; color: var(--text-default); text-wrap: balance; max-width: 16ch; }
+.pt-hero p { margin: 0; font-size: 16px; line-height: 26px; color: var(--text-subtle); max-width: 64ch; }
+.pt-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- a terminal slide: tabs on top, the terminal, then the notes beside it ---- */
+.pt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pt-row [role="tablist"] { flex-wrap: wrap; }
+.pt-panel:focus { outline: none; }
+
+/* ---- the terminal. Red and green live only in here: they are what the terminal says. ---- */
+.pt-term {
+  --t-bg: #14161a; --t-bar: #1e2127; --t-line: #2c3038;
+  --t-out: #e6e8ec; --t-dim: #8d95a3; --t-in: #f2c14e; --t-good: #5ad28c; --t-bad: #ff6b6b; --t-warn: #f0a85c; --t-src: #7fb4e6;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: clamp(420px, calc(100vh - 220px), 860px);
+  background: var(--t-bg); color: var(--t-out); border-radius: var(--radius-lg, 12px); overflow: hidden;
+  box-shadow: 0 0 0 1px #0b0c0e, 0 12px 28px rgba(0, 0, 0, .14);
+  font: 400 14px/22px ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-ligatures: none;
+}
+.pt-term-bar { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: var(--t-bar); border-bottom: 1px solid var(--t-line); }
+.pt-dots { display: flex; gap: 6px; }
+.pt-dots i { width: 11px; height: 11px; border-radius: 50%; background: #454a54; }
+.pt-term-title { color: var(--t-dim); font-size: 12px; }
+.pt-mode { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; line-height: 16px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--t-line); color: var(--t-dim); white-space: nowrap; }
+.pt-mode::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pt-mode[data-kind="live"] { color: var(--t-good); border-color: rgba(90, 210, 140, .45); }
+.pt-mode[data-kind="recorded"] { color: var(--t-warn); border-color: rgba(240, 168, 92, .45); }
+.pt-mode[hidden] { display: none; }
+
+.pt-term-out { overflow-y: auto; padding: 14px 16px 6px; scrollbar-color: #3a3f49 transparent; overscroll-behavior: contain; }
+.pt-term-out:focus-visible { outline: 2px solid var(--t-in); outline-offset: -2px; }
+.pt-l { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 22px; }
+.pt-l.pt-clip { white-space: pre; overflow: hidden; }
+.pt-l.pt-indent { padding-left: 2ch; }
+.pt-l a { color: var(--t-src); text-underline-offset: 3px; }
+.pt-l a:hover { color: #a9cff2; }
+.pt-out { color: var(--t-out); }
+.pt-dim, .pt-rule { color: var(--t-dim); }
+.pt-rule { opacity: .55; }
+.pt-hint { color: var(--t-dim); font-style: italic; }
+.pt-strong { color: #fff; font-weight: 600; }
+.pt-prompt { color: var(--t-good); font-weight: 600; }
+.pt-in { color: var(--t-in); }
+.pt-good, .pt-on { color: var(--t-good); }
+.pt-bad, .pt-off { color: var(--t-bad); }
+.pt-on, .pt-off, .pt-bad, .pt-good { font-weight: 600; }
+.pt-typed .pt-bad, .pt-typed .pt-good { font-weight: 600; }
+.pt-warn { color: var(--t-warn); font-weight: 600; }
+.pt-src { color: var(--t-src); }
+
+.pt-term-line { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--t-line); background: var(--t-bar); }
+.pt-term-line input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 4px 0; color: var(--t-in); caret-color: var(--t-in); font: inherit; }
+.pt-term-line input::placeholder { color: #6f7785; opacity: 1; }
+.pt-run { font: 600 12px/16px Inter, system-ui, sans-serif; color: #14161a; background: var(--t-in); border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.pt-run:hover { background: #f7d072; }
+.pt-run:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* The line shows its focus with the caret and a brighter prompt, as a terminal does. */
+.pt-term-line input:focus, .pt-term-line input:focus-visible { outline: none; box-shadow: none; }
+.pt-term-line:focus-within .pt-prompt { color: var(--t-good); }
+.pt-term-line .pt-prompt { color: var(--t-dim); }
+.pt-term[data-busy] .pt-prompt { color: var(--t-dim); }
+
+@media (max-width: 900px) {
+  .pt-term { height: 70vh; font-size: 13px; line-height: 20px; }
+}

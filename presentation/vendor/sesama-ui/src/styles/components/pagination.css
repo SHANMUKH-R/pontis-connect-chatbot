@@ -1,0 +1,114 @@
+:where(.sui-root) .sx-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  width: 100%;
+}
+
+:where(.sui-root) .sx-pagination-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+:where(.sui-root) .sx-pagination-info .sx-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+:where(.sui-root) .sx-pagination-size {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The rows selector is a canonical Select; keep its trigger on the pagination
+   row height so it aligns with the Previous/Next buttons, and let its dropdown
+   size to its content instead of the shared 180px popup floor. The inline
+   padding is re-declared because the legacy .sx-select rule reserves 30px on
+   the right for its absolutely-positioned chevron. */
+:where(.sui-root) .sx-pagination-size .sx-select {
+  min-height: var(--control-size-sm);
+  height: var(--control-size-sm);
+  width: auto;
+  padding: var(--space-4) var(--space-8);
+}
+
+/* Stable trigger width across values (1–3 digits share one width, Inter digits
+   are uniform): changing the rows value must not reflow the pagination bar. */
+:where(.sui-root) .sx-pagination-size .sx-select-trigger [data-sui-select-label] {
+  min-width: 3ch;
+}
+
+:where(.sui-root) .sx-pagination-size .sx-select-options {
+  /* Fit the option content (number + selected checkmark) so they never overlap;
+     still left-aligned with the trigger via the controller's positioning. */
+  min-width: max-content;
+}
+
+:where(.sui-root) .sx-page-summary {
+  font-size: var(--font-meta-size);
+  line-height: var(--font-meta-line);
+  font-weight: var(--font-regular);
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sx-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+:where(.sui-root) .sx-pagination .btn:disabled {
+  opacity: 0.4;
+}
+
+:where(.sui-root) .sx-pagination-controls > .btn {
+  height: var(--control-size-sm);
+}
+
+@media(pointer: fine) {
+  :where(.sui-root) .sx-pagination-controls > .btn,
+  :where(.sui-root) .sx-pagination-numbers > .btn {
+    min-height: var(--control-size-sm);
+  }
+}
+
+:where(.sui-root) .sx-pagination-numbers {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+:where(.sui-root) .sx-pagination-numbers > .btn {
+  width: var(--control-size-sm);
+  min-width: var(--control-size-sm);
+  height: var(--control-size-sm);
+  padding: 0;
+  text-align: center;
+}
+
+:where(.sui-root) .sx-pagination [aria-current="page"] {
+  background: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--text-on-brand);
+}
+
+@media(max-width: 600px) {
+  :where(.sui-root) .sx-pagination [data-page-number-control] {
+    display: none;
+  }
+
+  :where(.sui-root) .sx-pagination [data-page-number-control][aria-current="page"] {
+    display: inline-flex;
+  }
+
+  :where(.sui-root) .sx-table-wrap {
+    max-width: calc(100vw - 64px);
+  }
+}

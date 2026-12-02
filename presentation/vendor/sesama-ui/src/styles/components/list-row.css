@@ -1,0 +1,120 @@
+:where(.sui-root) .lrow,
+:where(.sui-root) .sx-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--list-row-gap,var(--space-12));
+  min-height: var(--list-row-min-height,40px);
+  width: 100%;
+  max-width: 100%;
+  padding: var(--list-row-padding,var(--space-8) var(--space-12));
+  border-radius: var(--radius-md);
+  background: var(--color-base);
+  background: color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);
+  box-shadow: var(--shadow-ring);
+  color: var(--text-default);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+:where(.sui-root) .lrow.off,
+:where(.sui-root) .sx-list-row.off,
+:where(.sui-root) .sx-list-row[aria-disabled="true"] {
+  opacity: 0.78;
+}
+
+:where(.sui-root) .sx-list-row-plain {
+  box-shadow: none;
+  background: none;
+  padding: var(--list-row-padding,var(--space-6) 0);
+}
+
+:where(.sui-root) .sx-list-row-flat {
+  box-shadow: none;
+  background: transparent;
+}
+:where(.sui-root) .sx-list-row-flat:is([aria-current="true"],[aria-current="page"]) {
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-list-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+:where(.sui-root) .sx-list-link:hover:where(:not([aria-current="true"], [aria-current="page"])) {
+  background: var(--list-row-hover-background, var(--color-tint-hover, var(--color-tint)));
+  background: color-mix(in srgb, var(--list-row-hover-background, var(--color-tint-hover, var(--color-tint))) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-list-link:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -1px;
+}
+
+:where(.sui-root) .sx-list-copy {
+  display: grid;
+  gap: var(--list-row-copy-gap,var(--space-4));
+  flex: 1;
+  min-width: 0;
+}
+
+:where(.sui-root) .sx-list-title {
+  font-weight: var(--list-row-title-weight,400);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-list-row > svg,
+:where(.sui-root) .sx-list-row > .sx-avatar,
+:where(.sui-root) .sx-list-row > .sw,
+:where(.sui-root) .sx-list-row > .sx-list-leading {
+  flex-shrink: 0;
+}
+
+:where(.sui-root) .sx-list-row .sx-help {
+  font-size: 12px;
+  color: var(--text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(.sui-root) .sx-list-select {
+  cursor: pointer;
+  user-select: none;
+}
+
+:where(.sui-root) .sx-list-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-placeholder);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Navigation hosts may opt into a shared interactive foreground color. */
+:where(.sui-root) .sx-list-link:is(:hover, :focus-visible),
+:where(.sui-root) .sx-list-link:is(:hover, :focus-visible) :is(.sx-list-title, .sx-list-leading) {
+  color: var(--list-row-hover-color, var(--text-default));
+}
+
+:where(.sui-root) .sx-list-link:is(:hover, :focus-visible) .sx-help {
+  color: var(--list-row-hover-color, var(--text-subtle));
+}
+:where(.sui-root) .sx-list-link:focus-visible:where(:not([aria-current="true"], [aria-current="page"])) {
+  background: var(--list-row-hover-background, var(--color-tint-hover, var(--color-tint)));
+  background: color-mix(in srgb, var(--list-row-hover-background, var(--color-tint-hover, var(--color-tint))) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-list-copy > .sx-help { white-space:var(--list-row-description-white-space,nowrap); overflow:hidden; text-overflow:ellipsis; }
+
+:where(.sui-root) .sx-list-heading { display:flex; align-items:center; gap:6px; min-width:0; }
+:where(.sui-root) .sx-list-heading > .sx-list-title { flex:0 1 auto; }
+:where(.sui-root) .sx-list-heading > .badge { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

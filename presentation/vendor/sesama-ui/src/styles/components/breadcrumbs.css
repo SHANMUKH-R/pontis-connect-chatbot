@@ -1,0 +1,74 @@
+:where(.sui-root) .sx-breadcrumbs-nav {
+  display: flex;
+  align-items: center;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Specificity beats host page list styling (e.g. .reading ol). */
+.sui-root .sx-breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+
+:where(.sui-root) .sx-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Crumbs use the ghost-button pattern; hooks only pin color and weight. */
+.sui-root .sx-breadcrumb-link,
+.sui-root .sx-breadcrumb-current,
+.sui-root .sx-breadcrumb-text {
+  color: var(--text-subtle);
+  font-weight: var(--font-medium, 500);
+  text-decoration: none;
+}
+
+.sui-root .sx-breadcrumb-link:hover {
+  color: var(--text-default);
+}
+
+.sui-root .sx-breadcrumb-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+:where(.sui-root) .sx-breadcrumb-separator {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-placeholder);
+  user-select: none;
+}
+
+:where(.sui-root) .sx-breadcrumb-separator svg {
+  display: block;
+}
+
+:where(.sui-root) .sx-breadcrumb-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--text-placeholder);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-4);
+}
+
+:where(.sui-root) .sx-breadcrumb-ellipsis:hover {
+  color: var(--text-default);
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+}

@@ -1,0 +1,39 @@
+@import url("../base.css");
+/* Canonical Sesama popup styles. Legacy compatibility is generated. */
+:where(.sui-root) [popover]:not(:popover-open) {
+  display: none !important;
+}
+:where(.sui-root) .sx-popup{position:fixed;inset:auto;margin:0;padding:var(--space-4);border:0;border-radius:var(--radius-md);background:var(--color-base);background:color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);color:var(--text-default);box-shadow:var(--shadow-float);min-width:180px;max-width:min(360px,calc(100vw - 24px));max-height:min(360px,60dvh);overflow:auto;z-index:60;font:inherit}
+/* Thin scrollbar, pure webkit styling (no arrows; see scroll-area.css). */
+:where(.sui-root) .sx-popup::-webkit-scrollbar{width:6px;height:6px}
+:where(.sui-root) .sx-popup::-webkit-scrollbar-track{background:transparent}
+:where(.sui-root) .sx-popup::-webkit-scrollbar-thumb{background:var(--scroll-thumb);background:color-mix(in srgb, var(--scroll-thumb) var(--sui-surface-opacity, 100%), transparent);border-radius:999px}
+:where(.sui-root) .sx-popup::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover);background:color-mix(in srgb, var(--scroll-thumb-hover) var(--sui-surface-opacity, 100%), transparent)}
+:where(.sui-root) .sx-popup::-webkit-scrollbar-button{display:none;width:0;height:0}
+:where(.sui-root) .sx-popup:popover-open{display:block}
+/* flex:none: a long menu scrolls, it never squeezes its rows below their
+   natural height (a constrained column flex would crush them to min-height). */
+:where(.sui-root) .sx-menu-item{display:flex;align-items:center;gap:var(--space-8);width:100%;padding:var(--space-6) var(--space-8);min-height:28px;border-radius:var(--radius-sm);white-space:nowrap;flex:none}
+:where(.sui-root) .sx-menu-item:hover,:where(.sui-root) .sx-menu-item:focus-visible{background:var(--color-tint-hover, var(--color-tint));background:color-mix(in srgb, var(--color-tint-hover, var(--color-tint)) var(--sui-surface-opacity, 100%), transparent)}
+:where(.sui-root) .sx-menu-item:disabled{opacity:.5;cursor:not-allowed}
+:where(.sui-root) .sx-menu-item.danger{color:var(--color-danger)}
+:where(.sui-root) .sx-menu-label{padding:var(--space-8);font-size:11px;color:var(--text-placeholder)}
+:where(.sui-root) .sx-menu-item kbd{margin-left:auto;font:11px/15px inherit;color:var(--text-placeholder)}
+@media(max-width:600px){:where(.sui-root) .sx-popup{max-width:calc(100vw - 24px)}}
+@media(pointer:coarse){:where(.sui-root) .sx-menu-item{min-height:44px}}
+:where(.sui-root) .sx-menu-item>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+:where(.sui-root) .sx-menu-item>.sx-checkbox-control,:where(.sui-root) .sx-menu-item>.sx-radio-control{overflow:visible}
+:where(.sui-root) .sx-popup>[role=separator],:where(.sui-root) .sx-popup [role=group]+[role=separator]{height:1px;min-height:1px;background:var(--color-hairline);background:color-mix(in srgb, var(--color-hairline) var(--sui-surface-opacity, 100%), transparent);margin:var(--space-4) 0}
+:where(.sui-root) .sx-menu-item{font-size:var(--font-ui-size);font-weight:var(--font-regular)}
+:where(.sui-root) .sx-menu-item{line-height:var(--font-ui-line)}
+:where(.sui-root) .sx-menu-label{font-size:var(--font-meta-size);line-height:var(--font-meta-line);font-weight:var(--font-regular)}
+/* Origin-aware entry: popovers scale from the edge facing their trigger
+   (data-placement is set by positionOverlay). */
+:where(.sui-root) .sx-popup{transition:opacity var(--motion-fast) var(--ease-out),transform var(--motion-fast) var(--ease-out)}
+:where(.sui-root) .sx-popup[data-placement=bottom]{transform-origin:top}
+:where(.sui-root) .sx-popup[data-placement=top]{transform-origin:bottom}
+:where(.sui-root) .sx-popup[data-placement=left]{transform-origin:right}
+:where(.sui-root) .sx-popup[data-placement=right]{transform-origin:left}
+@starting-style{:where(.sui-root) .sx-popup:popover-open{opacity:0;transform:scale(.97)}}
+@media(prefers-reduced-motion:reduce){:where(.sui-root) .sx-popup{transition:opacity var(--motion-fast) var(--ease-standard);transform:none}
+@starting-style{:where(.sui-root) .sx-popup:popover-open{transform:none}}}

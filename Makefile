@@ -16,6 +16,7 @@ SUPABASE_URL  ?= https://supabase.com/dashboard/projects
 GRAFANA_URL   ?=
 LOCAL_GRAFANA ?= http://127.0.0.1:3000
 LOCAL_PORT    ?= 8010
+PRESENT_PORT  ?= 8795
 QUESTION      ?= What does CONNECT do?
 SMALL_MODEL     ?= qwen3.5:4b
 SMALL_MODEL_URL ?= http://127.0.0.1:11434/v1
@@ -31,7 +32,7 @@ DATABASE := docker compose --env-file .env -f src/pontis_chat/compose.yaml
         docker-check docker-up db-up db-down grafana-up grafana-down grafana-status grafana-open serve local-up \
         wake up status check-site check-backend check-db check-chat check-grafana \
         open-site open-report open-grafana open-grafana-logs open-render open-supabase open-board open-repo \
-        demo demo-code demo-model demo-model-small
+        demo demo-code demo-model demo-model-small present open-presentation
 
 help: ## List every command
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)} /^[a-zA-Z_-]+:.*## / {printf "  make %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -99,7 +100,7 @@ local-up: docker-up grafana-up grafana-open ## Docker, local monitoring and its 
 wake: ## Wake the hosted backend (the free host sleeps when idle; this can take up to two minutes)
 	curl -s -o /dev/null -w "backend %{http_code} in %{time_total}s\n" --max-time 150 $(BACKEND_URL)/health
 
-up: wake status open-site open-report open-grafana open-grafana-logs open-render open-supabase open-board ## Wake the backend, check everything, then open every live page
+up: wake status open-site open-presentation open-report open-grafana open-grafana-logs open-render open-supabase open-board ## Wake the backend, check everything, then open every live page
 
 status: check-site check-backend check-db check-grafana ## Check the site, the backend, the database and hosted Grafana
 
@@ -123,6 +124,9 @@ check-grafana: ## Is hosted Grafana answering? (set GRAFANA_URL in Makefile.loca
 
 open-site: ## Open the public page with the chat
 	$(OPEN) $(SITE_URL)
+
+open-presentation: ## Open the public presentation page, with the demo terminal (live replies)
+	$(OPEN) $(SITE_URL)presentation/
 
 open-report: ## Open the staff report (asks for the staff password)
 	$(OPEN) $(BACKEND_URL)/report
@@ -160,3 +164,8 @@ demo-model-small: ## The same model demo on a small model running on this comput
 	  uv run python demo/model_demo.py --step $(ARGS)
 
 demo: demo-code demo-model ## Both demos, one after the other
+
+present: ## Serve the presentation page from this computer and open it (works offline, with recorded replies). Ctrl+C stops it
+	@echo "Presentation: http://localhost:$(PRESENT_PORT)   (Ctrl+C to stop)"
+	@(sleep 1; $(OPEN) http://localhost:$(PRESENT_PORT)) &
+	python3 -m http.server $(PRESENT_PORT) --bind 127.0.0.1 --directory presentation

@@ -1,0 +1,191 @@
+/* Message component */
+:where(.sui-root) .sx-message {
+  display: grid;
+  gap: var(--space-8);
+  width: var(--message-width, 360px);
+  max-width: 100%;
+  justify-items: start;
+}
+
+:where(.sui-root) .sx-message-bubbled.sx-message > .bubble { width:var(--message-bubble-width,auto); max-width:var(--message-bubble-max-width,85%); padding:10px 14px; border-radius:18px; background:var(--color-recessed); background:color-mix(in srgb,var(--color-recessed) var(--sui-surface-opacity,100%),transparent); color:var(--text-default); justify-self:start; }
+:where(.sui-root) .sx-message-bubbled.sx-message-outgoing > .bubble { justify-self:end; }
+
+:where(.sui-root) .sx-message > .bubble {
+  font-size: var(--font-body-size, 14px);
+  line-height: var(--font-body-line, 22px);
+}
+
+:where(.sui-root) .sx-message-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--font-ui-size, 13px);
+  line-height: var(--font-ui-line, 20px);
+}
+
+:where(.sui-root) .sx-message-header strong {
+  font-weight: 500;
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-message-header time {
+  font-size: var(--font-meta-size, 11px);
+  line-height: var(--font-meta-line, 16px);
+  color: var(--text-placeholder);
+}
+
+:where(.sui-root) .sx-message-outgoing {
+  justify-items: end;
+}
+
+:where(.sui-root) .sx-message .bubble {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-lg);
+  background: var(--color-recessed);
+  background: color-mix(in srgb, var(--color-recessed) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-message-outgoing > .bubble {
+  background: color-mix(in srgb, var(--color-brand) 10%, var(--color-base));
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-brand) 10%, var(--color-base)) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--color-brand-text, var(--color-brand));
+}
+
+:where(.sui-root) .sx-agent-message > .bubble {
+  justify-self: stretch;
+  min-width: 0;
+  background: transparent;
+  /* Flush with the header: the root's 8px gap is the only name-to-content space. */
+  padding: 0;
+}
+
+:where(.sui-root) .sx-message-quote {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-8);
+  padding-left: var(--space-8);
+  border-left: 2px solid var(--color-hairline);
+  color: var(--text-subtle);
+  font-size: var(--font-ui-size, 13px);
+}
+
+:where(.sui-root) .sx-message-attachment {
+  margin-top: var(--space-8);
+  min-width: 0;
+}
+
+:where(.sui-root) .sx-message-attachment > .fcard:not(:last-child) {
+  margin-bottom: var(--space-8);
+}
+
+:where(.sui-root) .sx-message-attachment .fcard {
+  max-width: 100%;
+}
+
+:where(.sui-root) .sx-message-comment-body {
+  padding-left: 32px;
+  overflow-wrap: anywhere;
+  font-size: var(--font-body-size, 14px);
+  line-height: var(--font-body-line, 22px);
+}
+
+:where(.sui-root) .sx-message-status {
+  font-size: var(--font-meta-size, 11px);
+  line-height: var(--font-meta-line, 16px);
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sx-message details {
+  margin-bottom: var(--space-12, 12px);
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sx-agent-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: var(--color-recessed);
+  background: color-mix(in srgb, var(--color-recessed) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sx-agent-steps {
+  margin: var(--space-8) 0 0;
+  padding-left: 20px;
+}
+
+:where(.sui-root) .sx-thinking-text {
+  color: var(--text-subtle);
+  background: linear-gradient(100deg, var(--text-placeholder) 25%, var(--text-default) 45%, var(--text-placeholder) 65%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sx-thinking-shimmer 1.8s linear infinite;
+}
+
+@keyframes sx-thinking-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -40% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .sx-thinking-text {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+:where(.sui-root) .sx-message-actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* Reserve the action row so revealing controls never shifts the conversation. */
+:where(.sui-root) .sx-message > .sx-message-actions {
+  margin-inline-start: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(.sui-root) .sx-message > .sx-message-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :where(.sui-root) .sx-message:hover > .sx-message-actions,
+  :where(.sui-root) .sx-message:focus-within > .sx-message-actions,
+  :where(.sui-root) .sx-agent-message:not([data-message-latest]):not(:has(~ .sx-agent-message)) > .sx-message-actions,
+  :where(.sui-root) .sx-agent-message[data-message-latest="true"] > .sx-message-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+:where(.sui-root) .sx-message-outgoing > .sx-message-actions {
+  margin-inline-end: 0;
+}
+
+/* Small secondary icons retain the standard small control target. */
+:where(.sui-root) .sx-message-actions .ibtn {
+  width: var(--control-size-sm);
+  height: var(--control-size-sm);
+  color: color-mix(in srgb, var(--text-subtle) 65%, transparent);
+}
+
+:where(.sui-root) .sx-message-actions .ibtn:hover:not(:disabled),
+:where(.sui-root) .sx-message-actions .ibtn:focus-visible {
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-message-actions .ibtn > svg {
+  width: 14px;
+  height: 14px;
+}
