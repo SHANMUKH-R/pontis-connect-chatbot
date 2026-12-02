@@ -110,6 +110,46 @@ function firstVisitFlag() {
   return firstVisitAnswer.isNew && Date.now() - firstVisitAnswer.at < firstVisitWindowMs;
 }
 
+// A visitor who skipped the question above the chat is asked once more, under their first message.
+// The message is sent only after they answer, because the answer travels with it: asking while the
+// reply is already on its way would leave a newcomer's first question unmarked. Nobody is held up
+// for long: with no answer after a few seconds the message is sent anyway, marked "not answered".
+const firstVisitLabel = firstVisitPrompt.querySelector('p');
+const firstVisitActions = firstVisitPrompt.querySelector('.chat-first-visit-actions');
+const firstVisitQuestion = firstVisitLabel.textContent;
+const firstVisitHome = document.createComment('first-visit question');
+firstVisitPrompt.before(firstVisitHome);
+const firstVisitWaitMs = 10000;
+let firstVisitAsked = false;
+let endFirstVisitWait = null;
+
+function askFirstVisit(controller) {
+  if (firstVisitAnswer || firstVisitAsked) return Promise.resolve();
+  firstVisitAsked = true;
+  firstVisitLabel.textContent = `Before I answer: ${firstVisitQuestion.charAt(0).toLowerCase()}${firstVisitQuestion.slice(1)}`;
+  chatMessages.after(firstVisitPrompt);
+  firstVisitPrompt.hidden = false;
+  chatStatus.textContent = 'One quick question before your answer.';
+  scrollToLatestMessage();
+  // Focus goes to the pair of buttons, not to "Yes" itself, so a second press of Enter answers nothing.
+  firstVisitActions.tabIndex = -1;
+  firstVisitActions.focus({ preventScroll: true });
+  return new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', finish);
+      endFirstVisitWait = null;
+      // Unanswered, the question goes back above the chat and does not interrupt again.
+      firstVisitLabel.textContent = firstVisitQuestion;
+      firstVisitHome.after(firstVisitPrompt);
+      resolve();
+    };
+    const timer = setTimeout(finish, firstVisitWaitMs);
+    controller.signal.addEventListener('abort', finish);
+    endFirstVisitWait = finish;
+  });
+}
+
 // The chat API is on this page's origin unless the chat-api-base meta tag in index.html names another one.
 // A copy opened from this computer always uses the backend that served it, so local work never
 // depends on, or writes to, the hosted backend.
@@ -247,7 +287,6 @@ async function submitChatMessage(question, retryIndex = null) {
   responsePending = true;
   const controller = new AbortController();
   activeChatRequest = controller;
-  const timeout = setTimeout(() => controller.abort(), chatRequestTimeoutMs);
   if (retryIndex === null) {
     const message = { role: 'user', answer: question };
     chatHistory.push(message);
@@ -259,6 +298,16 @@ async function submitChatMessage(question, retryIndex = null) {
   chatInput.focus({ preventScroll: true });
   updateChatControls();
   saveChatHistory();
+
+  if (retryIndex === null) {
+    await askFirstVisit(controller);
+    // Refresh can start another conversation while the first-visit question is still open.
+    if (activeChatRequest !== controller) return;
+    updateChatControls();
+    chatInput.focus({ preventScroll: true });
+  }
+  // The time limit covers the request only, not the moment spent on the question above.
+  const timeout = setTimeout(() => controller.abort(), chatRequestTimeoutMs);
 
   let response;
   try {
@@ -328,6 +377,11 @@ firstVisitPrompt.querySelectorAll('button').forEach(button => {
       // Kept in memory for this page when storage is unavailable.
     }
     firstVisitPrompt.hidden = true;
+    if (endFirstVisitWait) {
+      // Asked under a first message: sending that message now takes over the status line and focus.
+      endFirstVisitWait();
+      return;
+    }
     chatStatus.textContent = 'Thanks.';
     chatInput.focus({ preventScroll: true });
   });

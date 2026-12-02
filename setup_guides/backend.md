@@ -220,7 +220,9 @@ question, summed across the model calls made for it). The report shows the total
 
 The report also has a **First-time visitors** section. The chat asks each browser once, "Is this
 your first time on this website?", and remembers the answer in that browser: no account and no
-identifier. A yes counts for 24 hours. Each question is stored with that answer in
+identifier. The question sits above the chat; a visitor who skips it is asked once more under
+their first message, which is sent when they answer, or after 10 seconds without an answer. A
+yes counts for 24 hours. Each question is stored with that answer in
 `question_log.first_visit` (true, false, or empty when the visitor had not answered), and the
 section shows how many questions came from first-time visitors, what they asked about, and their
 most common questions. It is an estimate: a private window, cleared browser data or a second
