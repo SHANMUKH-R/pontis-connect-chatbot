@@ -12,6 +12,7 @@ report of what members asked and could not find.
 - **Code demo:** `python demo/code_demo.py --step` shows the source check and the planted-instruction screen, with no API key needed ([what it shows](demo/README.md))
 - **Technical write-up:** [`docs/agentic-solution.md`](docs/agentic-solution.md)
 - **How we tested it:** [`docs/evaluation-and-responsible-use.md`](docs/evaluation-and-responsible-use.md)
+- **Kanban board:** [GitHub project board](https://github.com/users/SHANMUKH-R/projects/1) (backlog, ready, in progress, in review, done)
 - **Work items:** [GitHub issues](https://github.com/SHANMUKH-R/pontis-connect-chatbot/issues)
 
 ```mermaid

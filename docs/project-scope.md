@@ -47,4 +47,4 @@ _[What data, how accessed, NDA status; or simulation plan if no data.]_
 _[Cadence + format agreed with client.]_
 
 ## 11. Project management
-- **GitHub kanban board:** _[paste board URL — REQUIRED by rubric]_
+- **GitHub kanban board:** [GitHub project board](https://github.com/users/SHANMUKH-R/projects/1)
