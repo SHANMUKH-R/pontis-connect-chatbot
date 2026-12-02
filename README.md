@@ -10,6 +10,7 @@ report of what members asked and could not find.
 
 - **Try it:** https://shanmukh-r.github.io/pontis-connect-chatbot/ (a student prototype; the first answer can take a minute while the free server wakes up)
 - **Code demo:** `python demo/code_demo.py --step` shows the source check and the planted-instruction screen, with no API key needed ([what it shows](demo/README.md))
+- **Model demo:** `make demo-model` asks the real model the same questions with the safety layers off and on ([what it shows](demo/README.md#model-demo))
 - **Technical write-up:** [`docs/agentic-solution.md`](docs/agentic-solution.md)
 - **How we tested it:** [`docs/evaluation-and-responsible-use.md`](docs/evaluation-and-responsible-use.md)
 - **Kanban board:** [GitHub project board](https://github.com/users/SHANMUKH-R/projects/1) (backlog, ready, in progress, in review, done)
@@ -227,7 +228,8 @@ How it relates to our evaluation:
 |---|---|
 | [`index.html`](index.html), `app.js`, `styles.css` | The prototype page and chat panel (served by GitHub Pages) |
 | [`src/pontis_chat/`](src/pontis_chat/) | The backend: `rag/` search, `agent/` loop and tools, `guardrails/` checks, `backend/` database and report, `routes/` |
-| [`demo/`](demo/README.md) | The live code demo for the presentation |
+| [`demo/`](demo/README.md) | The two live demos for the presentation: the code demo and the model demo |
+| [`Makefile`](Makefile) | One command per job: checks, local services, the live pages, the demos. `make help` lists them |
 | [`eval/`](eval/README.md) | Test harness, groundedness judge, and the public attack set |
 | [`skills/`](skills/README.md) | Step-by-step procedures and templates for maintaining the assistant |
 | [`docs/`](docs/) | Technical write-up, test plan, team contract, figures |
@@ -236,6 +238,26 @@ How it relates to our evaluation:
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How we work: branches, pull requests, reviews |
 
 ## Developer guide
+
+### Make commands
+
+`make help` lists every command with a one-line description. Each one runs a plain command that
+is printed as it runs, so the [`Makefile`](Makefile) doubles as the list of commands.
+
+| Command | What it does |
+|---|---|
+| `make check` | Lint, then run the tests (`make lint`, `make test`) |
+| `make fmt` | Reformat the Python files; `make fmt-check` only reports |
+| `make docker-up` | Start Docker if it is not running |
+| `make grafana-up` | Start local monitoring; `make grafana-status`, `make grafana-open`, `make grafana-down` |
+| `make local-up` | Docker, local monitoring and its dashboards in one go |
+| `make up` | Wake the hosted backend, check it, and open every live page |
+| `make status` | Check the site, the backend, the database and hosted Grafana, one line each |
+| `make check-chat` | Ask the live assistant one question and print the reply |
+| `make demo-code`, `make demo-model` | The two demos in [`demo/`](demo/README.md) |
+
+The addresses of personal dashboards (the host, the database, hosted Grafana) go in a
+`Makefile.local` file that git ignores; the top of the Makefile shows the format.
 
 ### Run the API
 

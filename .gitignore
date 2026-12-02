@@ -23,3 +23,6 @@ credentials.json
 .DS_Store
 .vscode/
 .idea/
+
+# Personal dashboard addresses for the Makefile
+Makefile.local
