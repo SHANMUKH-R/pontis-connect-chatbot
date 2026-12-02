@@ -1,8 +1,12 @@
+import logging
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from main import create_app
+from pontis_chat.agent.service import get_chat_service
 from pontis_chat.appconfig import AppConfig
 from pontis_chat.dependency_injectors import AppConfigDep
 from pontis_chat.middleware import MAX_BODY_BYTES
@@ -104,3 +108,47 @@ def test_chat_request_caps_each_field_above_what_the_page_can_send():
     for too_large in ({"question": "q" * 4001}, {"history": ["h" * 2001]}, {"history": ["h"] * 21}):
         with pytest.raises(ValidationError):
             ChatRequest(**too_large)
+
+
+def test_warm_up_loads_the_knowledge_base_before_the_first_request(caplog):
+    built = []
+
+    def fake_service():
+        built.append(1)
+        return SimpleNamespace(kb=SimpleNamespace(chunks=[1, 2, 3]))
+
+    # An unreachable database: the warm-up reports it and the service still starts.
+    config = AppConfig(_env_file=None, database_url="postgresql://nobody:nothing@127.0.0.1:1/none")
+    app = create_app(config, warm_up=True)
+    app.dependency_overrides[get_chat_service] = fake_service
+
+    with caplog.at_level(logging.INFO, logger="pontis_chat"), TestClient(app) as client:
+        assert built == [1]
+        assert client.get("/health").status_code == 200
+
+    line = next(record.getMessage() for record in caplog.records if "event=warm_up_finished" in record.getMessage())
+    assert "database_ready=false" in line and "passages=3" in line
+
+
+def test_a_failed_warm_up_does_not_stop_the_service(caplog):
+    def broken_service():
+        raise FileNotFoundError("no knowledge base here")
+
+    app = create_app(AppConfig(**CONFIG), warm_up=True)
+    app.dependency_overrides[get_chat_service] = broken_service
+
+    with caplog.at_level(logging.INFO, logger="pontis_chat"), TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+
+    assert any("event=warm_up_failed error=FileNotFoundError" in record.getMessage() for record in caplog.records)
+
+
+def test_no_warm_up_unless_asked_for():
+    built = []
+    app = create_app(AppConfig(**CONFIG))
+    app.dependency_overrides[get_chat_service] = lambda: built.append(1)
+
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+
+    assert built == []
