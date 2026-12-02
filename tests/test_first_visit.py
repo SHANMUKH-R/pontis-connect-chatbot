@@ -29,6 +29,21 @@ def test_the_chat_asks_once_whether_this_is_a_first_visit():
     assert "localStorage.setItem(firstVisitKey" in script
 
 
+def test_a_skipped_first_visit_question_is_asked_again_before_the_first_message_is_sent():
+    script = site().get("/app.js").text
+    submit = script[script.index("async function submitChatMessage") :]
+
+    # Asked under the visitor's message, outside the message list that re-renders by position.
+    assert "chatMessages.after(firstVisitPrompt)" in script
+    # The answer travels with the request, so the request waits for it; a retry is never held.
+    asked, sent = submit.index("await askFirstVisit(controller)"), submit.index("await sendChatMessage(")
+    assert asked < sent
+    assert "if (retryIndex === null) {\n    await askFirstVisit(controller);" in submit
+    # No answer never blocks the visitor: the wait ends on a timer, and on Refresh.
+    assert "setTimeout(finish, firstVisitWaitMs)" in script
+    assert "controller.signal.addEventListener('abort', finish)" in script
+
+
 def test_the_report_page_has_a_first_time_visitors_section():
     page = PAGE.read_text(encoding="utf-8")
 
