@@ -44,3 +44,11 @@ services:
       # The interactive API pages and schema are for development.
       - key: API_DOCS
         value: "false"
+      # Optional monitoring (monitoring/README.md). Off unless OTEL_ENABLED is "true". The endpoint
+      # and the headers come from the hosted Grafana stack; the headers value is a secret.
+      - key: OTEL_ENABLED
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false

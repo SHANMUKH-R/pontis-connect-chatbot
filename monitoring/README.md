@@ -68,6 +68,10 @@ hosted app  --OTLP-->  Grafana Cloud gateway  -->  hosted Prometheus and Loki  -
    | `OTEL_EXPORTER_OTLP_HEADERS` | the headers value from step 1, starting `Authorization=Basic`. A secret |
 
    The app logs `event=telemetry_started endpoint_set=true` when it starts.
+
+   Paste the headers value on one line with **no quotation marks around it**. If the value is
+   malformed, the OpenTelemetry library rejects it and prints it, token included, in the host's
+   log. If that happens, revoke the token in Grafana Cloud and create a new one.
 3. **Import the dashboards.** In the hosted Grafana: **Dashboards**, **New**, **Import**, upload
    `grafana/hosted/pontis-metrics.json` and pick the stack's Prometheus data source. Do the same
    with `grafana/hosted/pontis-logs.json` and its Loki data source.
