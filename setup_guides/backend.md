@@ -228,6 +228,15 @@ section shows how many questions came from first-time visitors, what they asked 
 most common questions. It is an estimate: a private window, cleared browser data or a second
 device looks like a new visitor again.
 
+## The demo routes
+
+`GET /demo` and `POST /demo/run` serve the model demo on the [presentation page](../presentation/README.md):
+seven fixed questions about a fictional organization, answered with the safety layers off and on.
+A request names a question by number and an arm (`bare`, `rules` or `guarded`); no text from the
+visitor reaches the model. The routes use the model the site uses, keep their own budget in memory
+(300 replies an hour, 1,500 a day, then 429), and write nothing to the question log or the chat
+metrics. They are on by default; set `DEMO_ENDPOINT=false` to remove them.
+
 ## Pending agent integration
 
 - The existing redactor and log-hook argument provide redacted storage now. A
