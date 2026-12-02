@@ -9,6 +9,7 @@ shows the page each answer came from, says so when the website has no answer, an
 report of what members asked and could not find.
 
 - **Try it:** https://shanmukh-r.github.io/pontis-connect-chatbot/ (a student prototype; the first answer can take a minute while the free server wakes up)
+- **Code demo:** `python demo/code_demo.py --step` shows the source check and the planted-instruction screen, with no API key needed ([what it shows](demo/README.md))
 - **Technical write-up:** [`docs/agentic-solution.md`](docs/agentic-solution.md)
 - **How we tested it:** [`docs/evaluation-and-responsible-use.md`](docs/evaluation-and-responsible-use.md)
 - **Work items:** [GitHub issues](https://github.com/SHANMUKH-R/pontis-connect-chatbot/issues)
@@ -225,6 +226,7 @@ How it relates to our evaluation:
 |---|---|
 | [`index.html`](index.html), `app.js`, `styles.css` | The prototype page and chat panel (served by GitHub Pages) |
 | [`src/pontis_chat/`](src/pontis_chat/) | The backend: `rag/` search, `agent/` loop and tools, `guardrails/` checks, `backend/` database and report, `routes/` |
+| [`demo/`](demo/README.md) | The live code demo for the presentation |
 | [`eval/`](eval/README.md) | Test harness, groundedness judge, and the public attack set |
 | [`skills/`](skills/README.md) | Step-by-step procedures and templates for maintaining the assistant |
 | [`docs/`](docs/) | Technical write-up, test plan, team contract, figures |
