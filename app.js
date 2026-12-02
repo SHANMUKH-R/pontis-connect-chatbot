@@ -278,6 +278,12 @@ chatExpand.addEventListener('click', () => {
   setChatExpanded(chatExpand.getAttribute('aria-expanded') !== 'true');
 });
 
+document.addEventListener('focusin', event => {
+  if (chatDialog.open && chatDialog.classList.contains('is-expanded') && !chatDialog.contains(event.target)) {
+    setChatExpanded(false);
+  }
+});
+
 chatRefresh.addEventListener('click', () => {
   activeChatRequest?.abort();
   activeChatRequest = null;
