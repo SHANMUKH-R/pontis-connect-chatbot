@@ -473,6 +473,30 @@ def test_chat_questions_appear_in_the_staff_report(backend):
     ] == [(fee_question, "events", 2)]
 
 
+def test_report_shows_what_first_time_visitors_ask(backend):
+    client, app, _ = backend
+    app.state.app_config = app.state.app_config.model_copy(
+        update={"report_token": SecretStr("a-long-staff-token"), "requests_per_minute": 100}
+    )
+    join = "How does my town join?"
+    for question, first_visit in ((join, True), (join, True), ("Where is the office?", True), ("What is new this month?", False)):
+        assert client.post("/chat", json={"question": question, "first_visit": first_visit}).status_code == 200
+    assert client.post("/chat", json={"question": "Asked before answering the first-time question"}).status_code == 200
+
+    with app.state.database_engine.connect() as connection:
+        stored = connection.execute(text("SELECT first_visit FROM question_log ORDER BY id")).scalars().all()
+    assert stored == [True, True, True, False, None]
+
+    report = client.get("/report/data", headers={"Authorization": "Bearer a-long-staff-token"}).json()
+    first = report["first_time"]
+    assert report["total"] == 5
+    assert (first["total"], first["returning"], first["unknown"]) == (3, 1, 1)
+    assert sum(first["scopes"].values()) == 3 and sum(topic["total"] for topic in first["topics"]) == 3
+    # Most asked first, and each row says what happened to the question.
+    assert [(row["question"], row["times_asked"]) for row in first["questions"]] == [(join, 2), ("Where is the office?", 1)]
+    assert all({"topic", "scope", "last_asked"} <= set(row) for row in first["questions"])
+
+
 def test_report_groups_questions_and_needs_the_staff_token(backend):
     import json
 

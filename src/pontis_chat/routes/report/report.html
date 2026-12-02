@@ -15,6 +15,7 @@
     header p { margin: 4px 0 0; color: #d0d0d0; font-size: 14px; }
     main { max-width: 1040px; margin: 0 auto; padding: 24px; }
     h2 { margin: 36px 0 6px; font-size: 18px; }
+    h3 { margin: 22px 0 8px; font-size: 15px; }
     .note { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
     form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; background: var(--light); border-left: 3px solid var(--gold); }
     label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
@@ -73,6 +74,10 @@
         <tbody id="topics"></tbody>
       </table>
 
+      <h2>First-time visitors</h2>
+      <p class="note">The chat asks each visitor once whether this is their first time on the website. A yes counts for their first day. No name or account is involved.</p>
+      <div id="first-time"></div>
+
       <h2>Asked, but the website does not answer</h2>
       <p class="note">About the organization, and nothing published covered it. These are candidates for new website content. Personal details were removed before storage.</p>
       <div id="gaps"></div>
@@ -121,25 +126,71 @@
       return pieces;
     }
 
-    function questionTable(rows, emptyText) {
+    const OUTCOMES = {
+      answered: 'Answered', gap: 'Not on the website', declined: 'Declined', unrelated: 'Not related',
+      blocked: 'Stopped by a safety check', unlabelled: 'No judgement'
+    };
+
+    // withOutcome adds a column saying what happened to each question.
+    function questionTable(rows, emptyText, withOutcome = false) {
       if (!rows.length) return el('p', emptyText, 'empty');
       const table = document.createElement('table');
       const head = table.createTHead().insertRow();
-      for (const [text, className] of [['Question', ''], ['Topic', ''], ['Times asked', 'num'], ['Last asked', 'num']]) {
-        const cell = el('th', text, className);
-        head.append(cell);
-      }
+      const columns = [['Question', ''], ['Topic', ''], ...(withOutcome ? [['Outcome', '']] : []), ['Times asked', 'num'], ['Last asked', 'num']];
+      for (const [text, className] of columns) head.append(el('th', text, className));
       const body = table.createTBody();
       for (const row of rows) {
         const line = body.insertRow();
+        line.append(el('td', row.question, 'question'), el('td', label(row.topic)));
+        if (withOutcome) line.append(el('td', OUTCOMES[row.scope] || row.scope));
         line.append(
-          el('td', row.question, 'question'),
-          el('td', label(row.topic)),
           el('td', String(row.times_asked), 'num'),
           el('td', new Date(row.last_asked).toLocaleDateString(), 'num')
         );
       }
       return table;
+    }
+
+    function topicTable(topics) {
+      const table = document.createElement('table');
+      const head = table.createTHead().insertRow();
+      for (const [text, className] of [['Topic', ''], ['Questions', 'num'], ['Answered', 'num'], ['Not answered', 'num'], ['Split', '']]) {
+        head.append(el('th', text, className));
+      }
+      const body = table.createTBody();
+      for (const topic of topics) {
+        const row = body.insertRow();
+        const split = el('td');
+        const mini = el('div', undefined, 'mini');
+        mini.append(...segments(topic, topic.total));
+        split.append(mini);
+        row.append(
+          el('td', label(topic.topic)),
+          el('td', String(topic.total), 'num'),
+          el('td', String(topic.answered), 'num'),
+          el('td', String(topic.gap), 'num'),
+          split
+        );
+      }
+      return table;
+    }
+
+    function firstTimeSection(first, total) {
+      const parts = [];
+      const known = first.total + first.returning;
+      const summary = first.total
+        ? `${first.total} of ${total} questions (${share(first.total, total)}) came from first-time visitors. ` +
+          `${share(first.scopes.answered, first.total)} of them were answered from the website, and ${first.scopes.gap} asked for something the website does not have.`
+        : 'No questions from first-time visitors in this period.';
+      parts.push(el('p', summary, first.total ? '' : 'empty'));
+      if (first.unknown) {
+        parts.push(el('p', `${first.unknown} of ${total} questions came from visitors who had not answered the first-time question, so they are in neither group` +
+          (known ? '.' : '. Questions asked before this feature was added are all in that group.'), 'note'));
+      }
+      if (!first.total) return parts;
+      parts.push(el('h3', 'What they ask about'), topicTable(first.topics));
+      parts.push(el('h3', 'Their most common questions'), questionTable(first.questions, '', true));
+      return parts;
     }
 
     function render(data) {
@@ -190,6 +241,7 @@
         );
       }
 
+      document.querySelector('#first-time').replaceChildren(...firstTimeSection(data.first_time, data.total));
       document.querySelector('#gaps').replaceChildren(
         questionTable(data.gaps, 'No unanswered questions about the organization in this period.'));
       document.querySelector('#unrelated').replaceChildren(

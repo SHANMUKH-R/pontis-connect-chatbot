@@ -223,6 +223,11 @@ main { padding-top: 28px; padding-bottom: 84px; }
 .chat-scroll { min-height: 0; padding: 18px; overflow-y: auto; overscroll-behavior: contain; background: linear-gradient(180deg, #fffdf7, #fafafa 220px); scrollbar-width: thin; }
 .chat-welcome { font-size: 16px; line-height: 1.6; }
 .chat-notice { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.chat-first-visit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 14px; padding: 10px 12px; border: 1px solid #e5e5e5; border-left: 3px solid var(--gold); border-radius: 10px; background: white; font-size: 14px; line-height: 1.5; }
+.chat-first-visit[hidden] { display: none; }
+.chat-first-visit-actions { display: flex; gap: 8px; }
+.chat-first-visit button { min-width: 64px; min-height: 40px; padding: 6px 14px; border: 1px solid #858585; border-radius: 10px; background: white; font-size: 14px; font-weight: 600; }
+.chat-first-visit button:hover { background: #fff7df; border-color: #d6a41f; }
 .chat-suggestions { display: grid; gap: 8px; margin-block: 16px 20px; }
 .chat-suggestions button { min-height: 44px; padding: 9px 12px; border: 1px solid #cecece; border-left: 3px solid var(--gold); border-radius: 10px; text-align: left; background: white; font-size: 14px; line-height: 1.5; }
 .chat-suggestions button:hover:not(:disabled) { background: #fff7df; border-color: #d6a41f; }
