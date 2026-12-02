@@ -209,6 +209,31 @@ def test_the_visitor_daily_cap_does_not_apply_to_a_shared_address(backend):
     assert statuses == [200, 200, 200]
 
 
+def test_database_health_route_reports_a_working_database(backend):
+    client, _, _ = backend
+
+    response = client.get("/health/db")
+
+    assert response.status_code == 200 and response.json() == {"status": "Ok"}
+
+
+def test_a_refused_request_is_logged_without_the_visitor_address(backend, caplog):
+    import logging
+
+    client, app, _ = backend
+    limited(app, client_ip_header="X-Visitor-Address", requests_per_minute=1)
+    visitor = {"X-Visitor-Address": "203.0.113.77"}
+
+    with caplog.at_level(logging.INFO, logger="pontis_chat"):
+        client.post("/chat", json=ASK, headers=visitor)
+        refused = client.post("/chat", json=ASK, headers=visitor)
+
+    assert refused.status_code == 429
+    lines = [record.getMessage() for record in caplog.records if "event=request_refused" in record.getMessage()]
+    assert lines == ["event=request_refused limit=per_minute visitor_address_known=true"]
+    assert not any("203.0.113.77" in record.getMessage() for record in caplog.records)
+
+
 def test_session_message_reports_redaction_and_stores_no_personal_data(backend):
     client, app, _ = backend
     created = client.post("/sessions").json()

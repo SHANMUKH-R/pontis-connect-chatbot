@@ -63,6 +63,13 @@ redactor covers the existing email, phone, and ID patterns; it is not a general
 anonymizer. Raw questions, bearer tokens and uploaded files are not logged by the
 new backend.
 
+## Logs and monitoring
+
+The app logs one line per event at `ERROR`, `WARNING`, `INFO` or `DEBUG`; set the level with
+`LOG_LEVEL` (default `INFO`). `GET /health/db` reports whether the database answers. Exporting
+metrics and logs to Prometheus, Loki and Grafana is optional and off by default: see
+[`monitoring/README.md`](../monitoring/README.md).
+
 ## Request budgets
 
 `REQUESTS_PER_MINUTE=19` allows 19 requests per IP in a rolling 60-second window,

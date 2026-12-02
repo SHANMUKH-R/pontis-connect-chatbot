@@ -1,0 +1,37 @@
+# OpenTelemetry Collector: receives what the app exports and hands it to the two stores.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  # Every line is written by one helper, so "which file and line logged this" is always the same
+  # and only adds noise (and a local folder path) to each log line.
+  attributes/logs:
+    actions:
+      - {key: code.file.path, action: delete}
+      - {key: code.function.name, action: delete}
+      - {key: code.line.number, action: delete}
+
+exporters:
+  # Metrics: exposed in Prometheus format for Prometheus to scrape.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Forget a series one minute after the app stops sending it, so a stopped app shows as stopped.
+    metric_expiration: 1m
+  # Logs: sent to Loki's own OTLP endpoint.
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [attributes/logs, batch]
+      exporters: [otlp_http/loki]

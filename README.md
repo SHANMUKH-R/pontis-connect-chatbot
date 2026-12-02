@@ -229,6 +229,7 @@ How it relates to our evaluation:
 | [`skills/`](skills/README.md) | Step-by-step procedures and templates for maintaining the assistant |
 | [`docs/`](docs/) | Technical write-up, test plan, team contract, figures |
 | [`setup_guides/`](setup_guides/backend.md) | Local setup, testing, and deployment |
+| [`monitoring/`](monitoring/README.md) | Optional metrics and logs: OpenTelemetry export, Prometheus, Loki and two Grafana dashboards |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How we work: branches, pull requests, reviews |
 
 ## Developer guide
