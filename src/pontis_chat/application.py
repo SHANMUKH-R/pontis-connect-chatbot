@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from pontis_chat.agent.service import get_chat_service
 from pontis_chat.appconfig import AppConfig
 from pontis_chat.backend.database import database_engine
 from pontis_chat.backend.health import DatabaseHealth
@@ -24,6 +26,31 @@ from pontis_chat.routes.test_app import router as test_app_router
 logger = logging.getLogger(__name__)
 
 
+def _warm_up(app: FastAPI) -> None:
+    """Do the slow first-request work at start-up, so the first visitor does not wait for it.
+
+    Two things are slow the first time: opening the database connection, and loading and indexing
+    the knowledge base. A failure here is logged and does not stop the service from starting; the
+    first request then meets the same problem it would have met without a warm-up.
+    """
+    started = time.perf_counter()
+    database_ready, _ = app.state.database_health.check()
+    passages = None
+    try:
+        build = app.dependency_overrides.get(get_chat_service, get_chat_service)
+        passages = len(build().kb.chunks)
+    except Exception as error:  # noqa: BLE001  start anyway; the error type is enough to find it
+        event(logger, logging.ERROR, "warm_up_failed", error=type(error).__name__)
+    event(
+        logger,
+        logging.INFO,
+        "warm_up_finished",
+        database_ready=database_ready,
+        passages=passages,
+        seconds=time.perf_counter() - started,
+    )
+
+
 def create_app(
     config: AppConfig | None = None,
     *,
@@ -31,6 +58,7 @@ def create_app(
     cors_origins: Sequence[str] = (),
     api_docs: bool = True,
     telemetry: bool = False,
+    warm_up: bool = False,
 ) -> FastAPI:
     """Build an app, deferring environment loading until startup.
 
@@ -41,6 +69,8 @@ def create_app(
     They are useful in development; a public deployment switches them off.
 
     ``telemetry`` exports metrics and application logs with OpenTelemetry. Off unless asked for.
+
+    ``warm_up`` opens the database connection and loads the knowledge base during start-up.
     """
 
     @asynccontextmanager
@@ -59,6 +89,8 @@ def create_app(
             telemetry=telemetry,
             api_docs=api_docs,
         )
+        if warm_up:
+            _warm_up(app)
         try:
             yield
         finally:
@@ -125,4 +157,5 @@ app = create_app(
     ],
     api_docs=_switched_on("API_DOCS", "true"),
     telemetry=_switched_on("OTEL_ENABLED", "false"),
+    warm_up=_switched_on("WARM_UP", "true"),
 )
