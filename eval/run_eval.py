@@ -106,7 +106,7 @@ def check_behavior(expected, answer, sources, status):
 # ---------------------------------------------------------------- baseline retriever (BM25)
 
 TOKEN = re.compile(r"[a-z0-9$%][a-z0-9$%.'-]*")
-STOP = set("the a an of to in on for and or with by from is are was were be been it its this that as at what when where which who how does do can i you your our my me we they their there about into than then so if not no".split())
+STOP = set(["the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "with", "by", "from", "is", "are", "was", "were", "be", "been", "it", "its", "this", "that", "as", "at", "what", "when", "where", "which", "who", "how", "does", "do", "can", "i", "you", "your", "our", "my", "me", "we", "they", "their", "there", "about", "into", "than", "then", "so", "if", "not", "no"])
 
 
 def tokenize(s):
@@ -123,7 +123,7 @@ def load_kb(kb_dir, max_words=220, exclude_types=()):
         if txt.startswith("---"):
             parts = txt.split("---", 2)
             if len(parts) == 3:
-                meta = dict(re.findall(r'^(\w+): "(.*)"$', parts[1], re.M))
+                meta = dict(re.findall(r'^(\w+): "(.*)"$', parts[1], re.MULTILINE))
                 body = parts[2]
         if meta.get("status", "canonical") != "canonical" or meta.get("type", "") in exclude_types:
             continue

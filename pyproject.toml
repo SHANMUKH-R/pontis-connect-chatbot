@@ -35,3 +35,9 @@ packages = ["src/pontis_chat"]
 # main.py sits at the repository root and is imported by the tests.
 pythonpath = ["."]
 testpaths = ["tests", "src/pontis_chat/tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Style-only findings in the standalone evaluation script and in the test documents, which are
+# written as long strings on purpose. Mistakes (unused names, undefined names) are still checked.
+"eval/run_eval.py" = ["C405", "C408", "SIM115", "ISC004"]
+"tests/conftest.py" = ["ISC004"]
