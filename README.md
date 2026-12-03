@@ -244,7 +244,7 @@ Automatic tests run on every pull request against a fresh PostgreSQL database: [
 Open concerns: hosting on free tiers is not production-ready, and the assistant has not been
 tested with real members.
 
-## Research paper
+## Research papers
 
 **ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems** (Saad-Falcon, Khattab, Potts and Zaharia, NAACL 2024).
 
@@ -259,12 +259,40 @@ How it relates to our evaluation:
 - Like ARES, we use a model as the judge of faithfulness. Unlike ARES, we use a larger general model, not a trained judge.
 - ARES treats human labels as necessary to trust an automatic judge. We prepared twelve answers for human scoring and have not scored them, which is the main gap in our evaluation.
 
+**Evaluating chatbot architectures for public service delivery: Balancing functionality, safety, ethics, and adaptability** (Papadopoulos, Alexopoulos and Charalabidis, *Frontiers in Political Science*, 2025).
+
+The paper builds an evaluation framework for chatbots in the public sector. It scores four designs
+(rule-based, retrieval-based, generative, and a hybrid that retrieves and then generates) on fifteen
+criteria, among them error handling, legal compliance and safety. No design is best on every
+criterion; the hybrid is the most balanced, because retrieval limits the risks of a purely
+generative model.
+
+How it relates to our design:
+
+- Ours is the hybrid kind: the model writes the answer, but only from pages it retrieved, and it shows them.
+- The paper judges a public-sector chatbot on safety, ethics and public-service values, not technical performance alone. We test safety and ethics as their own groups of questions, separately from accuracy.
+
+**Enhancing e-government services through state-of-the-art, modular, and reproducible architecture over large language models** (Papageorgiou, Sarlis, Maragoudakis and Tjortjis, *Applied Sciences*, 2024).
+
+The paper proposes a modular, reproducible search-and-answer architecture for AI assistants in
+government services, so that each part can be scaled and checked by itself and the whole stays
+transparent. It is a literature review with case-study examples, and the authors say it needs
+further empirical validation.
+
+How it relates to our design:
+
+- Our parts are separate in the same way: search, the agent and its tools, the safety checks, and the question log each have their own code and tests, and the safety layer and the second search can be switched on or off without touching the rest.
+- Reproducibility for us is the written procedures in [`skills/`](skills/README.md) and a public attack set anyone can re-run.
+- Where that paper stops at case studies, we measured our assistant on a test set, with the limits stated in [Evaluation](#evaluation).
+
 ## References
 
 1. Saad-Falcon, J., Khattab, O., Potts, C., and Zaharia, M. (2024). ARES: An Automated Evaluation Framework for Retrieval-Augmented Generation Systems. *Proceedings of NAACL-HLT 2024 (Volume 1: Long Papers)*, 338–354. https://doi.org/10.18653/v1/2024.naacl-long.20
-2. Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23)*. https://doi.org/10.1145/3605764.3623985
-3. Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W., Rocktäschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. *Advances in Neural Information Processing Systems 33*, 9459–9474.
-4. Robertson, S., and Zaragoza, H. (2009). The Probabilistic Relevance Framework: BM25 and Beyond. *Foundations and Trends in Information Retrieval*. https://doi.org/10.1561/1500000019
+2. Papadopoulos, T., Alexopoulos, C., and Charalabidis, Y. (2025). Evaluating chatbot architectures for public service delivery: Balancing functionality, safety, ethics, and adaptability. *Frontiers in Political Science, 7*, Article 1601440. https://doi.org/10.3389/fpos.2025.1601440
+3. Papageorgiou, G., Sarlis, V., Maragoudakis, M., and Tjortjis, C. (2024). Enhancing e-government services through state-of-the-art, modular, and reproducible architecture over large language models. *Applied Sciences, 14*(18), Article 8259. https://doi.org/10.3390/app14188259
+4. Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. (2023). Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection. *Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security (AISec '23)*. https://doi.org/10.1145/3605764.3623985
+5. Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H., Lewis, M., Yih, W., Rocktäschel, T., Riedel, S., and Kiela, D. (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. *Advances in Neural Information Processing Systems 33*, 9459–9474.
+6. Robertson, S., and Zaragoza, H. (2009). The Probabilistic Relevance Framework: BM25 and Beyond. *Foundations and Trends in Information Retrieval*. https://doi.org/10.1561/1500000019
 
 ## Repository guide
 
