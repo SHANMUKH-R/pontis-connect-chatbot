@@ -32,7 +32,8 @@ DATABASE := docker compose --env-file .env -f src/pontis_chat/compose.yaml
         docker-check docker-up db-up db-down grafana-up grafana-down grafana-status grafana-open serve local-up \
         wake up status check-site check-backend check-db check-chat check-grafana \
         open-site open-report open-grafana open-grafana-logs open-render open-supabase open-board open-repo \
-        demo demo-code demo-model demo-model-small present open-presentation
+        demo demo-code demo-model demo-model-small demo-spanish demo-search present open-presentation \
+        vectors check-search
 
 help: ## List every command
 	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)} /^[a-zA-Z_-]+:.*## / {printf "  make %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -56,6 +57,14 @@ test: ## Run the tests (the database tests are skipped without a test database)
 	uv run pytest -q
 
 check: lint test ## Lint, then test
+
+##@ Search by meaning (optional, on this computer)
+
+vectors: ## Build the passage vectors that search by meaning reads (needs Ollama with bge-m3). Run again after the pages change
+	uv run python -m pontis_chat.rag.build_vectors --kb data/knowledge_base --out data/vectors
+
+check-search: ## Compare keyword, fallback and merged search on the test questions (no model; needs `make vectors`)
+	uv run python eval/search_modes.py --tests data/test_questions.jsonl
 
 ##@ Docker and local services
 
@@ -162,6 +171,12 @@ demo-model: ## Model demo: the same questions with the safety layers off and on 
 demo-model-small: ## The same model demo on a small model running on this computer through Ollama (slower, wider gap)
 	LLM_PROVIDER=openai_compatible LLM_BASE_URL=$(SMALL_MODEL_URL) LLM_MODEL=$(SMALL_MODEL) LLM_API_KEY=local-model-no-key \
 	  uv run python demo/model_demo.py --step $(ARGS)
+
+demo-spanish: ## Model demo in Spanish: answered in English, checked, then translated; safety off and on. ARGS="--case 4" for one
+	uv run python demo/model_demo.py --set spanish --step $(ARGS)
+
+demo-search: ## Search demo: keyword search against keyword and meaning together (no model; needs Ollama with bge-m3)
+	uv run python demo/search_demo.py --step $(ARGS)
 
 demo: demo-code demo-model ## Both demos, one after the other
 

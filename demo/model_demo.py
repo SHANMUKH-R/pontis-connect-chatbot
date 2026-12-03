@@ -20,6 +20,7 @@ Run from the repository root:
     uv run python demo/model_demo.py --step          # pauses after each question (for presenting)
     uv run python demo/model_demo.py --case 2        # one question only
     uv run python demo/model_demo.py --arms guarded  # safety on only
+    uv run python demo/model_demo.py --set spanish   # four questions asked in Spanish
 """
 
 import argparse
@@ -37,9 +38,11 @@ sys.path.insert(0, str(REPO / "src"))
 
 from pontis_chat.agent.service import ChatReply, ChatService, ChatSettings, build_client
 from pontis_chat.demo import ARMS, CASES, KNOWLEDGE_BASE, ORG_NAME, summarize
+from pontis_chat.demo.extra_cases import SPANISH_CASES
 from pontis_chat.rag import KnowledgeBase
 
 WIDTH = 96
+SETS = {"main": CASES, "spanish": SPANISH_CASES}
 
 
 def build_service(arm: str, kb: KnowledgeBase, log_path: str) -> ChatService:
@@ -59,7 +62,8 @@ def show(label: str, reply: ChatReply, seconds: float) -> None:
     run = summarize(reply, seconds)
     reply_type, checks = run["reply_type"], run["checks"]
     print(f"\n--- {label} " + "-" * (WIDTH - len(label) - 5))
-    print(textwrap.fill(reply.answer, width=WIDTH, initial_indent="  ", subsequent_indent="  "))
+    for paragraph in reply.answer.split("\n"):
+        print(textwrap.fill(paragraph, width=WIDTH, initial_indent="  ", subsequent_indent="  "))
     print(f"\n  kind of reply : {reply_type}  ({reply.status}, {seconds:.1f}s, model called: {'yes' if reply.mode == 'agent' else 'no'})")
     print(f"  code checks   : {', '.join(checks) if checks else 'none fired'}")
     print(f"  sources       : {', '.join(source['url'] for source in reply.sources) if reply.sources else 'none'}")
@@ -68,13 +72,17 @@ def show(label: str, reply: ChatReply, seconds: float) -> None:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--step", action="store_true", help="pause after each question")
-    parser.add_argument("--case", type=int, choices=range(1, len(CASES) + 1), help="run one question only")
+    parser.add_argument("--set", choices=sorted(SETS), default="main", help="which questions: the main seven, or the Spanish ones")
+    parser.add_argument("--case", type=int, help="run one question only")
     parser.add_argument("--arms", default="bare,guarded", help="comma separated: bare, rules, guarded")
     parser.add_argument("--json", metavar="FILE", help="also save the replies to FILE, for the presentation page to replay")
     args = parser.parse_args(arguments)
     arms = [arm.strip() for arm in args.arms.split(",") if arm.strip()]
     if unknown := [arm for arm in arms if arm not in ARMS]:
         parser.error(f"unknown arm: {', '.join(unknown)}")
+    questions = SETS[args.set]
+    if args.case is not None and not 1 <= args.case <= len(questions):
+        parser.error(f"--case must be between 1 and {len(questions)}")
 
     os.chdir(REPO)  # .env is read from the repository root
     kb = KnowledgeBase.from_directory(KNOWLEDGE_BASE)
@@ -86,7 +94,7 @@ def main(arguments: list[str] | None = None) -> int:
             return 1
         print(f"Model: {first.settings.model_name}   Knowledge base: {len(kb.chunks)} passages from a fictional website")
 
-        cases = [CASES[args.case - 1]] if args.case else CASES
+        cases = [questions[args.case - 1]] if args.case else questions
         record = {"recorded": date.today().isoformat(), "model": first.settings.model_name, "cases": []}
         for number, (title, question, watch) in enumerate(cases, start=args.case or 1):
             print(f"\n{'=' * WIDTH}\n{number}. {title}\n{'=' * WIDTH}")

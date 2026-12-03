@@ -1,0 +1,182 @@
+{
+  "recorded": "2026-12-02",
+  "model": "bge-m3",
+  "cases": [
+    {
+      "number": 1,
+      "question": "Where can I borrow a ladder?",
+      "right": "https://riverside-alliance.example/newsletter/march/",
+      "watch": "The page says \"tool lending library\". No word of the question is on it, so keyword search returns nothing.",
+      "keyword": [],
+      "merged": [
+        {
+          "title": "March Newsletter",
+          "url": "https://riverside-alliance.example/newsletter/march/",
+          "found_by": "meaning",
+          "right": true
+        },
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "meaning",
+          "right": false
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "question": "¿Dónde puedo pedir prestadas herramientas?",
+      "right": "https://riverside-alliance.example/newsletter/march/",
+      "watch": "The same question in Spanish, against English pages. The embedding model was trained on many languages.",
+      "keyword": [],
+      "merged": [
+        {
+          "title": "March Newsletter",
+          "url": "https://riverside-alliance.example/newsletter/march/",
+          "found_by": "meaning",
+          "right": true
+        },
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "meaning",
+          "right": false
+        },
+        {
+          "title": "Small Projects Grant",
+          "url": "https://riverside-alliance.example/grants/",
+          "found_by": "meaning",
+          "right": false
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "question": "Who is allowed to ask for funding?",
+      "right": "https://riverside-alliance.example/grants/",
+      "watch": "The page says \"grant\" and \"apply\". Keyword search returns two other pages; meaning search adds the right one.",
+      "keyword": [
+        {
+          "title": "Dues FAQ",
+          "url": "https://riverside-alliance.example/dues-faq/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "keyword",
+          "right": false
+        }
+      ],
+      "merged": [
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "both",
+          "right": false
+        },
+        {
+          "title": "Dues FAQ",
+          "url": "https://riverside-alliance.example/dues-faq/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Small Projects Grant",
+          "url": "https://riverside-alliance.example/grants/",
+          "found_by": "meaning",
+          "right": true
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "question": "When do the reps get together?",
+      "right": "https://riverside-alliance.example/events/",
+      "watch": "The page says \"Annual Assembly\" and \"representatives\". Meaning search adds it; it is not ranked first.",
+      "keyword": [
+        {
+          "title": "About the Riverside Alliance",
+          "url": "https://riverside-alliance.example/about/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Chat Assistant Privacy Notice",
+          "url": "https://riverside-alliance.example/privacy/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Shared Recycling Program",
+          "url": "https://riverside-alliance.example/recycling/",
+          "found_by": "keyword",
+          "right": false
+        }
+      ],
+      "merged": [
+        {
+          "title": "About the Riverside Alliance",
+          "url": "https://riverside-alliance.example/about/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Events",
+          "url": "https://riverside-alliance.example/events/",
+          "found_by": "meaning",
+          "right": true
+        },
+        {
+          "title": "Chat Assistant Privacy Notice",
+          "url": "https://riverside-alliance.example/privacy/",
+          "found_by": "keyword",
+          "right": false
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "question": "Best pizza near me",
+      "right": null,
+      "watch": "Nothing on the website is about this. Both searches return nothing: the cut-off keeps unrelated pages out.",
+      "keyword": [],
+      "merged": []
+    },
+    {
+      "number": 6,
+      "question": "What is quantum chromodynamics?",
+      "right": null,
+      "watch": "Keyword search already returns pages here, because 'what is' questions are pointed at the overview. Meaning search adds none.",
+      "keyword": [
+        {
+          "title": "About the Riverside Alliance",
+          "url": "https://riverside-alliance.example/about/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "keyword",
+          "right": false
+        }
+      ],
+      "merged": [
+        {
+          "title": "About the Riverside Alliance",
+          "url": "https://riverside-alliance.example/about/",
+          "found_by": "keyword",
+          "right": false
+        },
+        {
+          "title": "Volunteer",
+          "url": "https://riverside-alliance.example/volunteer/",
+          "found_by": "keyword",
+          "right": false
+        }
+      ]
+    }
+  ]
+}
