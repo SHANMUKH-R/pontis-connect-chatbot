@@ -1,0 +1,8 @@
+@import url("../base.css");
+/* Canonical Sesama control styles. Legacy compatibility is generated. */
+:where(.sui-root) .sx-size-sm{min-height:26px!important;height:26px}
+:where(.sui-root) .sx-size-base{min-height:30px!important;height:30px}
+:where(.sui-root) .sx-size-lg{min-height:34px!important;height:34px}
+:where(.sui-root) .sx-size-sm{min-height:var(--control-size-sm)!important;height:var(--control-size-sm)}
+:where(.sui-root) .sx-size-base{min-height:var(--control-size-base)!important;height:var(--control-size-base)}
+:where(.sui-root) .sx-size-lg{min-height:var(--control-size-lg)!important;height:var(--control-size-lg)}

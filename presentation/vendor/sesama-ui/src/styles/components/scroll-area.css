@@ -1,0 +1,54 @@
+@import url("../base.css");
+
+:where(.sui-root) .sx-scroll-area {
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  background: color-mix(in srgb, var(--scroll-thumb) var(--sui-surface-opacity, 100%), transparent);
+  border-radius: 999px;
+}
+
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background: color-mix(in srgb, var(--scroll-thumb-hover) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Chromium renders undefined scrollbar parts with native defaults -
+   without this the classic arrow buttons appear. */
+:where(.sui-root) .sx-scroll-area::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:where(.sui-root) .sx-scroll-area.orientation-vertical {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+:where(.sui-root) .sx-scroll-area.orientation-horizontal {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+:where(.sui-root) .sx-scroll-area.orientation-both {
+  overflow: auto;
+}
+

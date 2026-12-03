@@ -1,0 +1,120 @@
+@import url("../base.css");
+@import url("field.css");
+
+:where(.sui-root) .sx-textarea-field {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+:where(.sui-root) .sx-textarea-shell {
+  height: auto;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The textarea carries its own focus border; the shell must stay silent
+   or the field shows a double outline. */
+:where(.sui-root) .sx-textarea-shell:focus-within {
+  box-shadow: none;
+}
+
+/* Thin scrollbar treatment, matching .sx-scroll-area. Pure webkit styling:
+   scrollbar-width/color would make Chromium render its native scrollbar
+   with arrow buttons on Windows. */
+:where(.sui-root) .sx-textarea::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:where(.sui-root) .sx-textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:where(.sui-root) .sx-textarea::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  background: color-mix(in srgb, var(--scroll-thumb) var(--sui-surface-opacity, 100%), transparent);
+  border-radius: 999px;
+}
+
+:where(.sui-root) .sx-textarea::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background: color-mix(in srgb, var(--scroll-thumb-hover) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-textarea::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:where(.sui-root) .sx-textarea::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:where(.sui-root) .sx-textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text-default);
+  background: var(--color-base);
+  background: color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);
+  padding: var(--space-8);
+  border: 1px solid var(--color-control-edge, var(--color-hairline));
+  border-radius: var(--radius-md);
+  min-height: 72px;
+  max-height: 240px;
+  resize: vertical;
+  line-height: 20px;
+  box-sizing: border-box;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+}
+
+/* base.css's :focus-visible ring is re-imported after this file in the
+   aggregate and would tie (0,2,0); the textarea's own border is the
+   focus indicator, so the outline must not come back. */
+:where(.sui-root) .sx-textarea:focus,
+:where(.sui-root) .sx-textarea:focus-visible {
+  outline: none !important;
+  border-color: var(--color-focus);
+}
+
+:where(.sui-root) .sx-textarea:not(:disabled):hover {
+  background: color-mix(in srgb, var(--color-base), var(--color-contrast) 3%);
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-base), var(--color-contrast) 3%) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(.sui-root) .sx-textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+:where(.sui-root) .sx-textarea-shell.sx-size-sm .sx-textarea {
+  padding: var(--space-6);
+  font-size: var(--font-meta-size);
+  min-height: 56px;
+}
+
+:where(.sui-root) .sx-textarea-shell.sx-size-lg .sx-textarea {
+  padding: var(--space-12);
+  font-size: var(--font-body-size);
+  min-height: 96px;
+}
+
+:where(.sui-root) .sx-counter {
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-placeholder);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .sx-textarea {
+    transition: none;
+  }
+}

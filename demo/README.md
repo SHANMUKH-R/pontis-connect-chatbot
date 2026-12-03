@@ -55,6 +55,9 @@ citation check in steps 3 to 5 controls which sources an answer can cite, not wh
 
 The same questions with the safety layers off, then on.
 
+Both demos also run in a terminal on the [presentation page](../presentation/README.md), in colour,
+with the model demo live.
+
 The code demo above plays the model's part by hand. [`model_demo.py`](model_demo.py) calls the
 real model. Seven questions go through the assistant twice:
 

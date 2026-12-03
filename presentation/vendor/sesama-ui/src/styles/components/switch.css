@@ -1,0 +1,52 @@
+@import url("../base.css");
+@import url("checkbox.css");
+
+:where(.sui-root) .sx-switch-layout { grid-template-columns: 32px minmax(0, 1fr); }
+
+:where(.sui-root) .sw {
+  display: flex;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral);
+  background: color-mix(in srgb, var(--color-neutral) var(--sui-surface-opacity, 100%), transparent);
+  border: 0;
+  cursor: pointer;
+  flex: none;
+  justify-content: flex-start;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+:where(.sui-root) .sw i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background: var(--text-on-brand);
+  background: color-mix(in srgb, var(--text-on-brand) var(--sui-surface-opacity, 100%), transparent);
+  box-shadow: 0 1px 2px var(--color-drop);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+:where(.sui-root) .sw[aria-checked="true"] {
+  background: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sw[aria-checked="true"] i {
+  transform: translateX(14px);
+}
+
+:where(.sui-root) .sw:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .sw,
+  :where(.sui-root) .sw i {
+    transition: none;
+  }
+}

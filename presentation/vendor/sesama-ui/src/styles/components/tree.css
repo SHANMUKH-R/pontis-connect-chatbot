@@ -1,0 +1,269 @@
+:where(.sui-root) .sx-tree {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Space real rows, without adding gaps for collapsed branch containers. */
+:where(.sui-root) .sx-tree > :is(.ti, .sx-tree-action-row) ~ :is(.ti, .sx-tree-action-row),
+:where(.sui-root) [data-branch] > div > :is(.ti, .sx-tree-action-row) ~ :is(.ti, .sx-tree-action-row),
+:where(.sui-root) [data-branch][data-open] > div > :is(.ti, .sx-tree-action-row):first-child {
+  margin-top:var(--tree-item-gap, 2px);
+}
+
+:where(.sui-root) .ti {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: var(--space-6) var(--space-8);
+  border: 0;
+  background: none;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-default);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+:where(.sui-root) .br .ti {
+  font-weight: 400;
+}
+
+:where(.sui-root) .ti:hover {
+  background: var(--color-tint-hover, var(--color-tint));
+  background: color-mix(in srgb, var(--color-tint-hover, var(--color-tint)) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .ti:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -1px;
+}
+
+:where(.sui-root) .ti.on,
+:where(.sui-root) .ti[data-active="true"] {
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .ti[data-fold].on {
+  background: transparent;
+}
+
+/* Folder expansion trigger does not receive active page background */
+:where(.sui-root) .ti[data-fold]:not([data-active="true"]):not(.on) {
+  background: none;
+}
+
+:where(.sui-root) .ti[data-fold]:hover {
+  background: var(--color-tint-hover, var(--color-tint));
+  background: color-mix(in srgb, var(--color-tint-hover, var(--color-tint)) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .ti .sp {
+  width: 12px;
+  flex-shrink: 0;
+}
+
+:where(.sui-root) .ti .c {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--c, var(--text-subtle));
+}
+
+:where(.sui-root) .ti > svg {
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .ti .c svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+:where(.sui-root) .ti .sx-tree-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  flex-shrink: 0;
+  color: var(--text-subtle);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+:where(.sui-root) .ti .sx-tree-chevron svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+:where(.sui-root) .ti[aria-expanded="false"] .sx-tree-chevron {
+  transform: rotate(-90deg);
+}
+
+:where(.sui-root) .ti[aria-expanded="true"] .sx-tree-chevron {
+  transform: rotate(0deg);
+}
+
+:where(.sui-root) .sx-tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .ti.on > .sx-tree-label,
+:where(.sui-root) .ti[data-active="true"] > .sx-tree-label,
+:where(.sui-root) .ti[aria-current="page"] > .sx-tree-label,
+:where(.sui-root) .ti[aria-selected="true"] > .sx-tree-label {
+  color: var(--text-default);
+}
+
+/* Branch expansion animates like the Collapsible: the height slides open/closed
+   on the shared motion tokens (interpolate-size makes height:auto animatable;
+   unsupported browsers fall back to an instant toggle). */
+:where(.sui-root) .br,
+:where(.sui-root) [data-branch] {
+  display: flex;
+  padding-left: var(--space-8);
+  overflow: hidden;
+  height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: height var(--motion-base) var(--ease-out), opacity var(--motion-base) var(--ease-out), visibility var(--motion-base) var(--ease-out);
+}
+
+:where(.sui-root) [data-branch][data-open] {
+  height: auto;
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .br,
+  :where(.sui-root) [data-branch] {
+    transition: none;
+  }
+}
+
+:where(.sui-root) .br > i,
+:where(.sui-root) [data-branch] > i {
+  display: flex;
+  justify-content: center;
+  width: 14px;
+  flex-shrink: 0;
+  font-style: normal;
+}
+
+:where(.sui-root) .br > i::before,
+:where(.sui-root) [data-branch] > i::before {
+  content: "";
+  width: 1px;
+  background: var(--color-hairline);
+  background: color-mix(in srgb, var(--color-hairline) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .br > div,
+:where(.sui-root) [data-branch] > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:where(.sui-root) .br[hidden],
+:where(.sui-root) [data-branch][hidden] {
+  display: none !important;
+}
+
+/* Tree action row */
+:where(.sui-root) .sx-tree-action-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+:where(.sui-root) .sx-tree-action-row > .ti {
+  padding-right: 56px;
+}
+
+:where(.sui-root) .sx-tree-actions {
+  position: absolute;
+  right: var(--space-8);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+:where(.sui-root) .sx-tree-action-row:hover .sx-tree-actions,
+:where(.sui-root) .sx-tree-action-row:focus-within .sx-tree-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+:where(.sui-root) .sx-tree-loader {
+  position: absolute;
+  right: var(--space-8);
+  display: flex;
+  align-items: center;
+}
+
+/* Tree section */
+:where(.sui-root) .ti.sx-tree-section-item { padding-inline:0; }
+:where(.sui-root) .ti.sx-tree-section-item > .sx-tree-label { font-weight:500; }
+:where(.sui-root) .br.sx-tree-section-branch { padding-left:0; }
+:where(.sui-root) .sx-tree-section-branch > i { display:none; }
+:where(.sui-root) .sx-tree-section-branch > div { width:100%; min-width:0; }
+:where(.sui-root) .sx-tree-section {
+  width: 100%;
+  min-width: 0;
+}
+
+:where(.sui-root) .sx-tree-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-4) 0;
+  margin-bottom: var(--space-2);
+  background: none;
+}
+
+:where(.sui-root) .sx-tree-section-header > h2,
+:where(.sui-root) .sx-tree-section-title {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--text-placeholder);
+  margin: 0;
+  margin-left: var(--space-8);
+}
+
+:where(.sui-root) .sx-tree-section-header > .ibtn,
+:where(.sui-root) .sx-tree-section-header > .sx-tooltip-wrap > .ibtn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sx-tree-section-content {
+  width: 100%;
+  min-width: 0;
+}

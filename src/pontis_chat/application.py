@@ -18,6 +18,7 @@ from pontis_chat.dependency_injectors import initialize_app_config
 from pontis_chat.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware
 from pontis_chat.observability import configure_logging, event, metrics
 from pontis_chat.routes.chat import router as chat_router
+from pontis_chat.routes.demo import router as demo_router
 from pontis_chat.routes.report import router as report_router
 from pontis_chat.routes.sessions import router as sessions_router
 from pontis_chat.routes.site import router as site_router
@@ -59,6 +60,7 @@ def create_app(
     api_docs: bool = True,
     telemetry: bool = False,
     warm_up: bool = False,
+    demo: bool = True,
 ) -> FastAPI:
     """Build an app, deferring environment loading until startup.
 
@@ -71,6 +73,9 @@ def create_app(
     ``telemetry`` exports metrics and application logs with OpenTelemetry. Off unless asked for.
 
     ``warm_up`` opens the database connection and loads the knowledge base during start-up.
+
+    ``demo`` serves the presentation page's model demo (/demo): fixed questions about a fictional
+    organization, with the safety layers off and on. It takes no text from the visitor.
     """
 
     @asynccontextmanager
@@ -134,6 +139,8 @@ def create_app(
     application.include_router(chat_router)
     application.include_router(sessions_router)
     application.include_router(report_router)
+    if demo:
+        application.include_router(demo_router)
     application.include_router(site_router)
     if telemetry:
         from pontis_chat.observability.telemetry import start_telemetry
@@ -158,4 +165,5 @@ app = create_app(
     api_docs=_switched_on("API_DOCS", "true"),
     telemetry=_switched_on("OTEL_ENABLED", "false"),
     warm_up=_switched_on("WARM_UP", "true"),
+    demo=_switched_on("DEMO_ENDPOINT", "true"),
 )

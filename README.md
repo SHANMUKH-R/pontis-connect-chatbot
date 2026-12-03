@@ -9,6 +9,7 @@ shows the page each answer came from, says so when the website has no answer, an
 report of what members asked and could not find.
 
 - **Try it:** https://shanmukh-r.github.io/pontis-connect-chatbot/ (a student prototype; the first answer can take a minute while the free server wakes up)
+- **Presentation:** https://shanmukh-r.github.io/pontis-connect-chatbot/presentation/ runs both demos in a terminal on the page, live against the real model ([how it works](presentation/README.md))
 - **Code demo:** `python demo/code_demo.py --step` shows the source check and the planted-instruction screen, with no API key needed ([what it shows](demo/README.md))
 - **Model demo:** `make demo-model` asks the real model the same questions with the safety layers off and on ([what it shows](demo/README.md#model-demo))
 - **Technical write-up:** [`docs/agentic-solution.md`](docs/agentic-solution.md)
@@ -229,6 +230,7 @@ How it relates to our evaluation:
 | [`index.html`](index.html), `app.js`, `styles.css` | The prototype page and chat panel (served by GitHub Pages) |
 | [`src/pontis_chat/`](src/pontis_chat/) | The backend: `rag/` search, `agent/` loop and tools, `guardrails/` checks, `backend/` database and report, `routes/` |
 | [`demo/`](demo/README.md) | The two live demos for the presentation: the code demo and the model demo |
+| [`presentation/`](presentation/README.md) | The talk as a web page, with a terminal that runs the demos live |
 | [`Makefile`](Makefile) | One command per job: checks, local services, the live pages, the demos. `make help` lists them |
 | [`eval/`](eval/README.md) | Test harness, groundedness judge, and the public attack set |
 | [`skills/`](skills/README.md) | Step-by-step procedures and templates for maintaining the assistant |
@@ -255,6 +257,7 @@ is printed as it runs, so the [`Makefile`](Makefile) doubles as the list of comm
 | `make status` | Check the site, the backend, the database and hosted Grafana, one line each |
 | `make check-chat` | Ask the live assistant one question and print the reply |
 | `make demo-code`, `make demo-model` | The two demos in [`demo/`](demo/README.md) |
+| `make present` | Serve the [presentation page](presentation/README.md) from this computer; `make open-presentation` opens the public one |
 
 The addresses of personal dashboards (the host, the database, hosted Grafana) go in a
 `Makefile.local` file that git ignores; the top of the Makefile shows the format.

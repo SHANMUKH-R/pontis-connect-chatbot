@@ -1,0 +1,18 @@
+@import url("./modal.css");
+@import url("./menu.css");
+
+/* Canonical Sesama command palette styles. */
+:where(.sui-root) .sx-command{padding:var(--space-16);max-width:480px;border-radius:var(--radius-lg)}
+:where(.sui-root) .sx-command .field{width:100%}
+:where(.sui-root) .sx-command-results{display:grid;gap:var(--space-2);max-height:260px;overflow-y:auto;margin-top:var(--space-12);padding:2px}
+:where(.sui-root) .sx-command-results::-webkit-scrollbar{width:6px;height:6px}
+:where(.sui-root) .sx-command-results::-webkit-scrollbar-track{background:transparent}
+:where(.sui-root) .sx-command-results::-webkit-scrollbar-thumb{background:var(--scroll-thumb);background:color-mix(in srgb, var(--scroll-thumb) var(--sui-surface-opacity, 100%), transparent);border-radius:999px}
+:where(.sui-root) .sx-command-results::-webkit-scrollbar-button{display:none;width:0;height:0}
+:where(.sui-root) .sx-command-results .active,:where(.sui-root) .sx-command-results [aria-selected="true"]{background:var(--color-tint);background:color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent)}
+:where(.sui-root) .sx-command-results>[role=group]+[role=group]{margin-top:var(--space-8)}
+:where(.sui-root) .sx-command-results .sx-menu-item{white-space:normal;overflow-wrap:anywhere;min-height:28px}
+:where(.sui-root) .sx-command .sx-command-results+p.sx-help{margin-top:var(--space-16);margin-bottom:0}
+:where(.sui-root) .sx-command[open]{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 48px)}
+:where(.sui-root) .sx-command>.field,:where(.sui-root) .sx-command>h2,:where(.sui-root) .sx-command>.sx-modal-header,:where(.sui-root) .sx-command>.sx-help,:where(.sui-root) .sx-command>.actions{flex-shrink:0}
+:where(.sui-root) .sx-command-empty{padding:var(--space-12);text-align:center;color:var(--text-placeholder);margin:0}

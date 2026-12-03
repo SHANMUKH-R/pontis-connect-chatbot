@@ -1,0 +1,20 @@
+@import url("./popup.css");
+
+/* Canonical Sesama menu styles. */
+:where(.sui-root) .sx-menu-list{display:flex;flex-direction:column;min-width:180px;outline:none}
+:where(.sui-root) .sx-menu-list[popover]:not(:popover-open){display:none !important}
+:where(.sui-root) .sx-menu-list:popover-open{display:flex}
+:where(.sui-root) .sx-menu-item{cursor:pointer;user-select:none;border:none;background:transparent;text-align:left;text-decoration:none;color:inherit;transition:background-color var(--motion-fast) var(--ease-standard)}
+:where(.sui-root) .sx-menu-item:focus{outline:none}
+@media(prefers-reduced-motion:reduce){:where(.sui-root) .sx-menu-item{transition:none}}
+:where(.sui-root) .sx-menu-item:focus-visible,:where(.sui-root) .sx-menu-item.active{background:var(--color-tint);background:color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);outline:none}
+:where(.sui-root) .sx-menu-check,:where(.sui-root) .sx-menu-radio{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none}
+/* Leading checkbox/radio controls for selection menu items (legacy parity). */
+:where(.sui-root) .sx-menu-item .sx-checkbox-control,:where(.sui-root) .sx-menu-item .sx-radio-control{margin:0;display:inline-grid;place-items:center;flex:none;width:14px;height:14px;border:1px solid var(--text-placeholder);border-radius:var(--radius-xs);background:var(--color-base);background:color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent)}
+:where(.sui-root) .sx-menu-item .sx-radio-control{border-radius:50%}
+:where(.sui-root) .sx-menu-item .sx-checkbox-control[data-checked=true],:where(.sui-root) .sx-menu-item .sx-radio-control[data-checked=true]{background:var(--color-contrast);background:color-mix(in srgb, var(--color-contrast) var(--sui-surface-opacity, 100%), transparent);border-color:var(--color-contrast)}
+:where(.sui-root) .sx-menu-item .sx-checkbox-control::after{content:"";display:block;width:12px;height:12px;background:var(--text-inverse);background:color-mix(in srgb, var(--text-inverse) var(--sui-surface-opacity, 100%), transparent);mask:url("data:image/svg+xml,%3Csvg%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M20%206L9%2017L4%2012%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M20%206L9%2017L4%2012%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E%0A") center/contain no-repeat}
+:where(.sui-root) .sx-menu-item .sx-radio-control::after{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--text-inverse);background:color-mix(in srgb, var(--text-inverse) var(--sui-surface-opacity, 100%), transparent)}
+:where(.sui-root) .sx-menu-item .sx-checkbox-control::after,:where(.sui-root) .sx-menu-item .sx-radio-control::after{transform:scale(.5);opacity:0;transition:transform var(--motion-fast) var(--ease-out),opacity var(--motion-fast) var(--ease-out)}
+:where(.sui-root) .sx-menu-item .sx-checkbox-control[data-checked=true]::after,:where(.sui-root) .sx-menu-item .sx-radio-control[data-checked=true]::after{transform:scale(1);opacity:1}
+:where(.sui-root) .sx-menu-preview{display:flex;flex-direction:column;width:100%;background:var(--color-base);background:color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);border-radius:var(--radius-md);box-shadow:var(--shadow-ring);padding:var(--space-4)}

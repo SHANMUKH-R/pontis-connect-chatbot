@@ -1,0 +1,59 @@
+@import url("../base.css");
+@import url("checkbox.css");
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid var(--text-placeholder);
+  border-radius: 50%;
+  background: var(--color-base);
+  background: color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
+}
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"]:checked {
+  border-color: var(--color-contrast);
+  background: var(--color-contrast);
+  background: color-mix(in srgb, var(--color-contrast) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"]::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-inverse);
+  background: color-mix(in srgb, var(--text-inverse) var(--sui-surface-opacity, 100%), transparent);
+  transform: scale(.5);
+  opacity: 0;
+  transition: transform var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out);
+}
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"]:checked::after {
+  transform: scale(1);
+  opacity: 1;
+}
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"][aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+:where(.sui-root) .sx-checkbox-layout input[type="radio"]:disabled {
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  :where(.sui-root) .sx-checkbox-layout input[type="radio"]:checked::after {
+    background: HighlightText;
+  }
+}

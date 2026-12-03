@@ -1,0 +1,119 @@
+@import url("../base.css");
+@import url("icon-button.css");
+
+:where(.sui-root) .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 24px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-sm);
+  background: var(--color-recessed);
+  background: color-mix(in srgb, var(--color-recessed) var(--sui-surface-opacity, 100%), transparent);
+  font-size: var(--font-ui-size);
+  line-height: var(--font-control-line);
+  font-weight: 500;
+  white-space: nowrap;
+  width: max-content;
+  max-width: 100%;
+  color: var(--text-default);
+  border: 0;
+  cursor: default;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+:where(.sui-root) button.chip {
+  cursor: pointer;
+}
+
+:where(.sui-root) .chip:hover:not(:disabled):not([aria-pressed="true"]):not(.selected) {
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+}
+
+
+:where(.sui-root) .chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+:where(.sui-root) .chip > .ibtn,
+:where(.sui-root) .chip > .sx-chip-remove {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  color: var(--text-subtle);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(.sui-root) .chip > .ibtn:hover,
+:where(.sui-root) .chip > .sx-chip-remove:hover {
+  color: var(--text-default);
+}
+
+:where(.sui-root) .chip[class*="tone-"] {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--tone) 12%, transparent) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .chip.tone-neutral {
+  --tone: var(--text-subtle);
+}
+
+:where(.sui-root) .chip.tone-informative {
+  --tone: var(--color-brand-text);
+}
+
+:where(.sui-root) .chip.tone-success {
+  --tone: var(--color-success);
+}
+
+:where(.sui-root) .chip.tone-warning {
+  --tone: var(--color-warning-solid);
+}
+
+:where(.sui-root) .chip.tone-error {
+  --tone: var(--color-danger);
+}
+
+/* Active state wins over tone colors (kept after the tone block). */
+:where(.sui-root) .chip[aria-pressed="true"],
+:where(.sui-root) .chip.selected {
+  --tone: var(--color-brand-hover);
+  box-shadow: inset 0 0 0 1px var(--color-brand-hover);
+  color: var(--color-brand-hover);
+  background: var(--color-brand-tint);
+  background: color-mix(in srgb, var(--color-brand-tint) var(--sui-surface-opacity, 100%), transparent);
+}
+
+/* Tone-aware active states: success glows green, error glows red — never brand blue. */
+:where(.sui-root) .chip.tone-success[aria-pressed="true"],
+:where(.sui-root) .chip.tone-success.selected {
+  --tone: var(--color-success);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-success) 12%, transparent) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .chip.tone-error[aria-pressed="true"],
+:where(.sui-root) .chip.tone-error.selected {
+  --tone: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--color-danger) 12%, transparent) var(--sui-surface-opacity, 100%), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .chip {
+    transition: none;
+  }
+}

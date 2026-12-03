@@ -1,0 +1,213 @@
+:where(.sui-root) .sx-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+:where(.sui-root) .sx-tablist {
+  display: flex;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+:where(.sui-root) .sx-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+:where(.sui-root) .sx-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+:where(.sui-root) .sx-tab-label { min-width:0; max-width:var(--tab-label-max-width,none); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+:where(.sui-root) .sx-tab:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
+}
+
+:where(.sui-root) .sx-tab:disabled,
+:where(.sui-root) .sx-tab[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Segmented variant */
+:where(.sui-root) .sx-tablist.seg {
+  gap: 2px;
+  padding: var(--tabs-list-padding,2px);
+  width: fit-content;
+  border-radius: var(--radius-md);
+  background: var(--color-recessed);
+  background: color-mix(in srgb, var(--color-recessed) var(--sui-surface-opacity, 100%), transparent);
+}
+
+:where(.sui-root) .sx-tablist.seg .sx-tab {
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  color: var(--text-placeholder);
+}
+
+:where(.sui-root) .sx-tablist.seg .sx-tab:hover:not(:disabled) {
+  color: var(--text-default);
+}
+
+/* Sliding active indicator: one surface glides behind the active tab (the tab's
+   own colors keep transitioning; only the surface moves). */
+:where(.sui-root) .sx-tab-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+  z-index: 0;
+  transition: left var(--motion-base) var(--ease-out), width var(--motion-base) var(--ease-out);
+}
+
+:where(.sui-root) .sx-tablist.seg .sx-tab-thumb {
+  top: var(--tabs-list-padding,2px);
+  height: calc(100% - 2 * var(--tabs-list-padding,2px));
+  background: var(--color-base);
+  background: color-mix(in srgb, var(--color-base) var(--sui-surface-opacity, 100%), transparent);
+  box-shadow: var(--shadow-ring);
+}
+
+:where(.sui-root) .sx-tablist.seg .sx-tab,
+:where(.sui-root) .sx-tablist.pill .sx-tab {
+  position: relative;
+  z-index: 1;
+}
+
+:where(.sui-root) .sx-tablist.seg .sx-tab.on,
+:where(.sui-root) .sx-tablist.seg .sx-tab[aria-selected="true"] {
+  background: transparent;
+  color: var(--text-default);
+  box-shadow: none;
+}
+
+:where(.sui-root) .sx-tablist.pill .sx-tab.on,
+:where(.sui-root) .sx-tablist.pill .sx-tab[aria-selected="true"] {
+  background: transparent;
+  color: var(--text-default);
+}
+
+/* Pill variant */
+:where(.sui-root) .sx-tablist.pill {
+  gap: var(--space-4);
+}
+
+:where(.sui-root) .sx-tablist.pill .sx-tab {
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  color: var(--text-placeholder);
+}
+
+:where(.sui-root) .sx-tablist.pill .sx-tab:hover:not(:disabled):where(:not(.on, [aria-selected="true"])) {
+  background: var(--color-tint-hover, var(--color-tint));
+  background: color-mix(in srgb, var(--color-tint-hover, var(--color-tint)) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-tablist.pill .sx-tab.on,
+:where(.sui-root) .sx-tablist.pill .sx-tab[aria-selected="true"] {
+  background: var(--color-tint);
+  background: color-mix(in srgb, var(--color-tint) var(--sui-surface-opacity, 100%), transparent);
+  color: var(--text-default);
+}
+
+/* Line variant */
+:where(.sui-root) .sx-tablist.line {
+  gap: var(--space-16);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+:where(.sui-root) .sx-tablist.line .sx-tab {
+  padding: var(--space-8) 0;
+  font-weight: 500;
+  color: var(--text-subtle);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+:where(.sui-root) .sx-tablist.line .sx-tab:hover:not(:disabled) {
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sx-tablist.line .sx-tab.on,
+:where(.sui-root) .sx-tablist.line .sx-tab[aria-selected="true"] {
+  color: var(--color-brand);
+  border-bottom-color: var(--color-brand);
+}
+
+/* Tabpanels */
+:where(.sui-root) .sx-tablist.line .sx-tab-thumb {
+  top: auto;
+  bottom: 0;
+  width: 1px;
+  height: 2px;
+  border-radius: 0;
+  background: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) var(--sui-surface-opacity, 100%), transparent);
+  transform-origin: left center;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+:where(.sui-root) .sx-tablist.line .sx-tab[aria-selected="true"] {
+  border-bottom-color: transparent;
+}
+
+:where(.sui-root) .sx-tabs[data-keyboard] .sx-tab-thumb,
+:where(.sui-root) .sx-tabs[data-keyboard] .sx-tabpanel,
+:where(.sui-root) .sx-tabs[data-keyboard] .sx-tab {
+  transition: none;
+}
+
+:where(.sui-root) .sx-tabpanels {
+  width: 100%;
+}
+
+:where(.sui-root) .sx-tabpanel {
+  outline: none;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+@starting-style {
+  :where(.sui-root) .sx-tabpanel:not([hidden]) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.sui-root) .sx-tablist.line .sx-tab-thumb,
+  :where(.sui-root) .sx-tab,
+  :where(.sui-root) .sx-tabpanel,
+  :where(.sui-root) .sx-tab-thumb {
+    transition: none;
+  }
+}
+
+:where(.sui-root) .sx-tabpanel:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+:where(.sui-root) .sx-tabpanel[hidden] {
+  display: none !important;
+}

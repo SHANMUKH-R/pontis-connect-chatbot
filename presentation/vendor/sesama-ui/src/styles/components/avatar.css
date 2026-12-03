@@ -1,0 +1,49 @@
+@import url("../base.css");
+
+:where(.sui-root) .sx-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--avatar-radius, 50%);
+  overflow: hidden;
+  background: var(--avatar-background, var(--avatar-palette-background, var(--color-recessed)));
+  background: color-mix(in srgb, var(--avatar-background, var(--avatar-palette-background, var(--color-recessed))) var(--sui-surface-opacity, 100%), transparent);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--avatar-palette-foreground, var(--text-default));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--avatar-palette-foreground, transparent) 32%, transparent);
+  border: 0;
+  padding: 0;
+  cursor: default;
+  line-height: 1;
+  text-align: center;
+}
+
+:where(.sui-root) button.sx-avatar {
+  cursor: pointer;
+}
+
+:where(.sui-root) .sx-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:where(.sui-root) .sx-avatar.selected {
+  outline: 2px solid var(--color-brand-hover);
+  outline-offset: 2px;
+}
+
+:where(.sui-root) .sx-avatar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:where(.sui-root) .sx-avatar-group {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}

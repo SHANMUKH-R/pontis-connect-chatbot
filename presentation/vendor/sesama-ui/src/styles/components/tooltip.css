@@ -1,0 +1,6 @@
+@import url("../base.css");
+
+/* Canonical Sesama tooltip styles. */
+:where(.sui-root) .sx-tooltip-wrap{position:relative;display:inline-flex}
+:where(.sui-root) .sx-tooltip{position:fixed;margin:0;inset:auto;border:0;max-width:240px;padding:var(--space-6) var(--space-8);background:var(--color-contrast);background:color-mix(in srgb, var(--color-contrast) var(--sui-surface-opacity, 100%), transparent);color:var(--text-inverse);border-radius:var(--radius-sm);box-shadow:0 2px 4px var(--color-drop),0 8px 24px var(--color-drop-lg);font:inherit;font-size:12px;line-height:16px;z-index:70;pointer-events:none}
+:where(.sui-root) .sx-tooltip:popover-open{display:block}

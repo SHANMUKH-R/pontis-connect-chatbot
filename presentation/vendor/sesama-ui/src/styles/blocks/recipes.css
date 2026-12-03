@@ -1,0 +1,64 @@
+/**
+ * Domain Recipes block styles
+ * Strictly scoped under :where(.sui-root)
+ */
+
+:where(.sui-root) .sb-agent-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+:where(.sui-root) .sb-agent-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+:where(.sui-root) .sb-agent-status-indicator {
+  position: absolute;
+  inset-block-start: 85%;
+  inset-inline-start: 85%;
+  display: grid;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--color-base);
+  translate: -50% -50%;
+}
+
+:where(.sui-root) .sb-agent-status-indicator:dir(rtl) {
+  translate: 50% -50%;
+}
+
+:where(.sui-root) .sb-agent-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:where(.sui-root) .sb-agent-name {
+  margin: 0;
+  font-size: var(--font-ui-size);
+  font-weight: 500;
+  color: var(--text-default);
+}
+
+:where(.sui-root) .sb-agent-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  font-size: var(--font-meta-size);
+  color: var(--text-subtle);
+}
+
+:where(.sui-root) .sb-agent-desc {
+  margin: 0;
+  font-size: var(--font-ui-size);
+  color: var(--text-subtle);
+  line-height: 1.5;
+}
+
+:where(.sui-root) .sb-agent-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 0.25rem);
+}
