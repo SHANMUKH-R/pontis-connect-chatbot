@@ -237,6 +237,27 @@ visitor reaches the model. The routes use the model the site uses, keep their ow
 (300 replies an hour, 1,500 a day, then 429), and write nothing to the question log or the chat
 metrics. They are on by default; set `DEMO_ENDPOINT=false` to remove them.
 
+## Spanish replies and search by meaning
+
+**Spanish replies** are on by default and need nothing extra: a plainly Spanish question costs one
+more model call, which translates the checked English answer. `SPANISH_REPLIES=false` on the host
+switches them off; English questions are unaffected either way.
+
+**Search by meaning** is off by default and stays off on the hosted backend, which has no embedding
+model. To use it on your own computer:
+
+```bash
+ollama pull bge-m3                 # once: a 1.2 GB embedding model that runs locally
+make vectors                       # embed the site passages into data/vectors/ (about a minute)
+MEANING_SEARCH=merged make serve   # or MEANING_SEARCH=fallback
+make check-search                  # compare keyword, fallback and merged on the test questions
+```
+
+Run `make vectors` again whenever the knowledge base changes. If the vectors are missing or were
+made from other pages, or Ollama is not running, the backend logs a warning and searches by
+keyword. `EMBEDDING_BASE_URL` can point at another OpenAI-compatible embeddings API; if that is an
+outside service, every search query is sent to it.
+
 ## Pending agent integration
 
 - The existing redactor and log-hook argument provide redacted storage now. A

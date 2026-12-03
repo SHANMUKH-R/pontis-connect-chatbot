@@ -109,3 +109,25 @@ def test_database_health_route_says_unavailable_and_nothing_more():
 
     assert response.status_code == 503 and response.json() == {"status": "Unavailable"}
     assert still_fine.status_code == 200
+
+
+def test_language_and_search_markers_are_not_counted_as_safety_checks(monkeypatch):
+    counted = []
+
+    class Instrument:
+        def __init__(self, name):
+            self.name = name
+
+        def add(self, amount, labels):
+            counted.append((self.name, labels))
+
+        record = add
+
+    monkeypatch.setattr(metrics, "_instruments", {name: Instrument(name) for name in ("requests", "duration", "topics", "tokens", "flags")})
+
+    metrics.chat_answered(
+        mode="agent", status="ok", reply_type="answer", topic="programs", answerable=True, seconds=1.0, input_tokens=0, output_tokens=0,
+        flags=["language:es", "translated:es", "found_by_meaning", "retrieved_injection_removed", "translation_dropped:number"],
+    )
+
+    assert [labels["flag"] for name, labels in counted if name == "flags"] == ["retrieved_injection_removed", "translation_dropped"]

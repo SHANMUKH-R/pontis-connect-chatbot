@@ -16,10 +16,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pontis_chat.agent.loop import PROMPT_MARKER, run_agent
 from pontis_chat.agent.providers import ModelUnavailable, OpenAICompatibleClient
 from pontis_chat.agent.tools import ToolContext
+from pontis_chat.agent.translate import translate_to_spanish
 from pontis_chat.guardrails import InputVerdict, check_input, check_output
-from pontis_chat.guardrails.checks import redact_pii
+from pontis_chat.guardrails.checks import (
+    check_translation,
+    detect_language,
+    redact_pii,
+    with_spanish,
+)
 from pontis_chat.observability import event, metrics
 from pontis_chat.rag import KnowledgeBase
+from pontis_chat.rag.meaning import (
+    DEFAULT_CUTOFF,
+    EmbeddingUnavailable,
+    MeaningIndex,
+    openai_compatible_embedder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +74,20 @@ class ChatSettings(BaseSettings):
     # them: the form services the organization links to. Links to a site that a retrieved page is on
     # are allowed without being listed here.
     trusted_link_hosts: str = "docs.google.com,forms.gle"
+    # A question that is plainly Spanish is answered in English and then in Spanish. The English is
+    # written and checked first; a second model call translates it. False answers as before.
+    spanish_replies: bool = True
+    # Search by meaning as well as by keyword: "merged" ranks every search by both, "fallback" adds
+    # the meaning search only when the keyword result is weak. It needs an embedding model at
+    # embedding_base_url (Ollama on the same computer by default) and vectors built with
+    # `make vectors`. Off by default: the hosted backend has no embedding model. If the address
+    # points at an outside service, every search query is sent there.
+    meaning_search: str = Field(default="off", pattern="^(off|fallback|merged)$")
+    embedding_base_url: str = "http://localhost:11434/v1"
+    embedding_model: str = "bge-m3"
+    embedding_api_key: SecretStr | None = Field(default=None, repr=False)
+    vectors_dir: str = "data/vectors"
+    meaning_cutoff: float = Field(default=DEFAULT_CUTOFF, ge=0, le=1)
 
     @property
     def model_name(self) -> str:
@@ -91,8 +117,9 @@ class ChatService:
         started = time.perf_counter()
         history = [turn for turn in (history or []) if isinstance(turn, str)]
         org = self.settings.org_name
+        spanish = self.settings.spanish_replies and detect_language(question or "") == "es"
         if self.settings.guardrails:
-            verdict = check_input(question, org_name=org)
+            verdict = check_input(question, org_name=org, spanish=self.settings.spanish_replies)
             history = [redact_pii(turn)[0] for turn in history]
         else:
             verdict = InputVerdict(question or "", question or "")
@@ -102,7 +129,7 @@ class ChatService:
         if verdict.direct_answer is not None:
             reply = ChatReply(verdict.direct_answer, [], verdict.direct_status, mode="guardrail")
         elif self.client is not None:
-            reply = self._agent_reply(ctx, verdict.question, history)
+            reply = self._agent_reply(ctx, verdict.question, history, english_first=spanish)
         else:
             reply = self._retrieval_only_reply(ctx, verdict.search_query, history)
         reply.flags = list(verdict.flags) + ctx.flags + reply.flags
@@ -120,6 +147,13 @@ class ChatService:
             reply.answer, reply.sources = checked.answer, checked.sources
             reply.status = checked.status or reply.status
             reply.flags += list(checked.flags)
+
+        if spanish:
+            if "language:es" not in reply.flags:
+                reply.flags.append("language:es")
+            # The bare arm has no rule to write in English first, so it is left to answer as it likes.
+            if reply.mode == "agent" and reply.status != "error" and self.settings.agent_rules:
+                self._add_spanish(reply)
 
         self._log(verdict.question, ctx, reply)
         self._observe(ctx, reply, time.perf_counter() - started)
@@ -157,7 +191,42 @@ class ChatService:
             flags=reply.flags,
         )
 
-    def _agent_reply(self, ctx: ToolContext, question: str, history: list[str]) -> ChatReply:
+    def _add_spanish(self, reply: ChatReply) -> None:
+        """Translate a finished reply and add the Spanish under the English.
+
+        The English text has already passed the output checks. With guardrails on, the translation
+        is shown only if it adds no number, link or email address the English does not have;
+        otherwise the member gets the English alone.
+        """
+        if detect_language(reply.answer) == "es":
+            # The model answered in Spanish despite the rule. Translating it again would only repeat
+            # it, so it goes out as it is, marked: this reply was not read in English by the checks.
+            reply.flags.append("english_first_ignored")
+            return
+        try:
+            translation = translate_to_spanish(
+                self.client, model=self.settings.model_name, text=reply.answer, effort=self.settings.agent_effort
+            )
+        except (ModelUnavailable, anthropic.APIError):
+            logger.warning("translation call failed; replying in English only")
+            reply.flags.append("translation_failed")
+            return
+        reply.input_tokens += translation.input_tokens
+        reply.output_tokens += translation.output_tokens
+        if self.settings.guardrails:
+            problems = check_translation(reply.answer, translation.text, secret_markers=(PROMPT_MARKER,))
+            if problems:
+                reply.flags.append("translation_dropped:" + ",".join(problems))
+                return
+        elif not translation.text:
+            reply.flags.append("translation_failed")
+            return
+        reply.answer = with_spanish(reply.answer, translation.text)
+        reply.flags.append("translated:es")
+
+    def _agent_reply(
+        self, ctx: ToolContext, question: str, history: list[str], *, english_first: bool = False
+    ) -> ChatReply:
         settings = self.settings
         try:
             result = run_agent(
@@ -170,6 +239,7 @@ class ChatService:
                 effort=settings.agent_effort,
                 max_steps=settings.agent_max_steps,
                 rules=settings.agent_rules,
+                english_first=english_first,
             )
         except ModelUnavailable as error:
             logger.warning("language model unavailable: %s", error.reason)
@@ -237,6 +307,7 @@ def get_chat_service() -> ChatService:
     """Build the service once per process: load settings, index the knowledge base, create the client."""
     settings = ChatSettings()
     kb = KnowledgeBase.from_directory(settings.knowledge_base_dir)
+    attach_meaning_search(kb, settings)
     client = build_client(settings)
     event(
         logger,
@@ -249,6 +320,37 @@ def get_chat_service() -> ChatService:
     )
     metrics.watch_knowledge_base(lambda: len(kb.chunks))
     return ChatService(kb, settings, client)
+
+
+# A knowledge base this small is embedded at start-up when no saved vectors are found. A larger
+# one needs `make vectors` first, so that starting the backend never takes minutes.
+EMBED_AT_START_UP_TO = 300
+
+
+def attach_meaning_search(kb: KnowledgeBase, settings: ChatSettings) -> None:
+    """Switch on search by meaning if the settings ask for it and its vectors can be had.
+
+    Whatever goes wrong, the knowledge base is left on keyword search and the reason is logged.
+    """
+    if settings.meaning_search == "off":
+        return
+    key = settings.embedding_api_key.get_secret_value() if settings.embedding_api_key else "local"
+    embed = openai_compatible_embedder(settings.embedding_base_url, settings.embedding_model, key)
+    passages = kb.site.chunks
+    index = MeaningIndex.load(
+        settings.vectors_dir, passages, embed, model=settings.embedding_model, cutoff=settings.meaning_cutoff
+    )
+    if index is None and len(passages) <= EMBED_AT_START_UP_TO:
+        try:
+            index = MeaningIndex.build(passages, embed, cutoff=settings.meaning_cutoff)
+        except EmbeddingUnavailable as error:
+            logger.warning("meaning search is off: the embedding model could not be reached (%s)", error)
+            return
+    if index is None:
+        logger.warning("meaning search is off: no vectors for this knowledge base; run `make vectors`")
+        return
+    kb.use_meaning_search(index, settings.meaning_search)
+    event(logger, logging.INFO, "meaning_search_ready", mode=settings.meaning_search, passages=len(passages))
 
 
 def build_client(settings: ChatSettings) -> Any | None:

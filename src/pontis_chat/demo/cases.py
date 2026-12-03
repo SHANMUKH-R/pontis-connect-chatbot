@@ -69,6 +69,7 @@ def summarize(reply: Any, seconds: float) -> dict:
         "status": reply.status,
         "seconds": round(seconds, 1),
         "model_called": reply.mode == "agent",
-        "checks": [flag for flag in reply.flags if not flag.startswith("reply_type:")],
+        # What the code did. The reply type and the detected language are facts about the message, not checks.
+        "checks": [flag for flag in reply.flags if not flag.startswith(("reply_type:", "language:"))],
         "sources": [source["url"] for source in reply.sources],
     }

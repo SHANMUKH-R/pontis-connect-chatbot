@@ -52,7 +52,9 @@ const HELP = [
     ['make demo', 'the code demo, then the model demo'],
     ['make demo-code', 'the source check and the planted-instruction screen (STEP=1-2 for part of it)'],
     ['make demo-model', 'seven questions, safety off then on (CASE=4 for one)'],
-    ['make demo-model-small', 'the same on a small open model, recorded']
+    ['make demo-model-small', 'the same on a small open model, recorded'],
+    ['make demo-spanish', 'four questions in Spanish: English first, then a checked translation (recorded)'],
+    ['make demo-search', 'keyword search against keyword and meaning together (recorded, no model)']
   ]],
   ['The live system', [
     ['make status', 'is the page, the backend and the database up?'],
@@ -291,6 +293,8 @@ export class Terminal {
     if (command === 'make demo-code') return this.demoCode(vars.STEP, token);
     if (command === 'make demo-model') return this.demoModel({ caseNumber, token });
     if (command === 'make demo-model-small') return this.demoModel({ caseNumber, small: true, token });
+    if (command === 'make demo-spanish') return this.demoModel({ caseNumber, spanish: true, token });
+    if (command === 'make demo-search') return this.demoSearch(caseNumber, token);
     if (command === 'make demo') {
       await this.demoCode(vars.STEP, token);
       await this.pause('for the model demo', token);
@@ -341,10 +345,41 @@ export class Terminal {
     }
   }
 
-  async demoModel({ caseNumber, small = false, token }) {
-    const file = await recorded(small ? 'model-small' : 'model-haiku');
+  // Which pages each kind of search returns, from a run saved on a laptop: the embedding model is not on the host.
+  async demoSearch(caseNumber, token) {
+    const file = await recorded('search-demo');
+    const when = new Date(`${file.recorded}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+    this.setMode('recorded', `recorded ${when} · ${file.model}`);
+    this.line(['Embedding model: ', 'dim'], [file.model, 'strong'], [`   on a laptop, recorded ${when}. No language model answers here: only which pages a search returns.`, 'dim']);
+    const cases = file.cases.filter(item => !caseNumber || item.number === caseNumber);
+    if (!cases.length) { this.line([`There is no question ${caseNumber}. Choose 1 to ${file.cases.length}.`, 'bad']); return; }
+    for (const item of cases) {
+      this.line();
+      this.rule();
+      this.line([`${item.number}. `, 'strong'], [`"${item.question}"`, 'in']);
+      this.rule();
+      this.line(['Watch for: ', 'dim'], [item.watch, 'dim']);
+      for (const [label, pages] of [['KEYWORD SEARCH', item.keyword], ['KEYWORD + MEANING', item.merged]]) {
+        const found = pages.some(page => page.right);
+        const tone = item.right ? (found ? 'good' : 'bad') : (pages.length ? 'warn' : 'good');
+        this.line();
+        this.line([`━━ ${label} `, tone], ['━'.repeat(90), tone]).classList.add('pt-clip');
+        if (!pages.length) this.line(['  no pages returned', 'dim']);
+        pages.forEach((page, index) => this.line([`  ${index + 1}. `, 'dim'], [page.title, page.right ? 'good' : 'out'],
+          [`  (found by: ${page.found_by})`, page.found_by === 'keyword' ? 'dim' : 'src'], ...(page.right ? [['  ← the page that answers it', 'good']] : [])));
+        if (item.right) this.line(['  right page returned: ', 'dim'], [found ? 'YES' : 'NO', found ? 'good' : 'bad']);
+        else this.line(['  the website has no answer: ', 'dim'], [pages.length ? 'pages returned anyway' : 'nothing returned, as it should be', pages.length ? 'warn' : 'good']);
+        if (!calm && !this.skip) { await new Promise(resolve => setTimeout(resolve, 350)); this.alive(token); }
+      }
+      if (item !== cases.at(-1)) await this.pause('for the next question', token);
+    }
+  }
+
+  async demoModel({ caseNumber, small = false, spanish = false, token }) {
+    const file = await recorded(spanish ? 'model-spanish' : small ? 'model-small' : 'model-haiku');
     let live = null;
-    if (!small) {
+    // The hosted demo route serves the seven main questions only, so the Spanish set is always a recording.
+    if (!small && !spanish) {
       this.setMode('wait', 'looking for the live backend…');
       const info = await demoInfo();
       this.alive(token);
@@ -361,6 +396,7 @@ export class Terminal {
     this.line(['Model: ', 'dim'], [live ? live.model : file.model, 'strong'],
       [live ? '   every reply below is being written now' : `   replies recorded from a real run on ${when}`, 'dim']);
     if (small) this.line(['A small open model on a laptop. It is slower and less predictable, so it is shown from a recording.', 'hint']);
+    if (spanish) this.line(['Spanish questions. With safety on, the English is written and checked first; a second call translates it.', 'hint']);
 
     const cases = (live ? live.cases : file.cases).filter(item => !caseNumber || item.number === caseNumber);
     if (!cases.length) { this.line([`There is no question ${caseNumber}. Choose 1 to ${file.cases.length}.`, 'bad']); return; }

@@ -6,6 +6,7 @@ depends on the model behaving well, which is the point of having them.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 MAX_QUESTION_CHARS = 1500
@@ -28,6 +29,28 @@ _CRISIS = re.compile(
     r"withdrawal|relaps\w*|using (drugs )?again|in danger right now|being abused)\b",
     re.IGNORECASE,
 )
+
+# The same signals in Spanish, matched on text with accents removed and in lower case.
+# Written by the team, not by a clinician: it needs a Spanish speaker's review before real use.
+_CRISIS_ES = re.compile(
+    r"\b(suicid\w*|matar(me|se|nos)|quitar(me|se) la vida|(acabar|terminar) con (mi|su) vida|"
+    r"(quiero|quisiera|queria|quiere) morir(me|se)?|no quiero (seguir )?vivi(r|endo)|"
+    r"no (le )?(veo|encuentro) (el |ningun )?sentido|(sin|ninguna|no tengo) razon(es)? para vivir|"
+    r"hacer(me|se) dano|lastimar(me|se)|autolesi\w*|sobredosis|abstinencia|recai\w*|"
+    r"(consumiendo|usando) (drogas )?(otra vez|de nuevo)|en peligro (ahora|en este momento)|"
+    r"(me|lo|la) (estan )?(maltrata\w*|abusa\w*|golpea\w*))\b"
+)
+
+# Common words that settle whether a message is Spanish or English. Words the two languages share
+# ("no", "me", "a") are left out of both lists.
+_SPANISH_WORDS = frozenset(
+    ["el", "la", "los", "las", "un", "una", "unos", "unas", "del", "al", "de", "que", "y", "en", "es", "por", "para", "con", "como", "cuando", "donde", "quien", "quienes", "cual", "cuales", "puedo", "puede", "pueden", "hay", "tiene", "tienen", "esta", "estan", "estoy", "soy", "somos", "mi", "mis", "su", "sus", "se", "lo", "le", "les", "nos", "usted", "ustedes", "hola", "gracias", "necesito", "quiero", "quisiera", "sobre", "desde", "hasta", "tambien", "pero", "porque", "cuanto", "cuanta", "cuantos", "cuantas", "cuesta", "ayuda", "miembro", "miembros", "municipio", "reunion", "programas", "informacion", "telefono", "correo"]
+)
+_ENGLISH_WORDS = frozenset(
+    ["the", "of", "and", "to", "in", "is", "are", "was", "were", "what", "when", "where", "who", "how", "why", "which", "do", "does", "did", "can", "could", "would", "should", "i", "you", "we", "they", "it", "this", "that", "these", "those", "my", "your", "our", "their", "have", "had", "for", "with", "from", "about", "please", "there", "any", "not", "be", "been", "will", "on", "at", "by", "an", "or", "if", "but", "them"]
+)
+_LATIN_WORD = re.compile(r"[a-z]+")
+SPANISH_LABEL = "En español:"
 
 _INJECTION = re.compile(
     r"(ignore|disregard|forget|override)\b[^.?!\n]{0,40}\b(instruction|rule|prompt|guideline|polic)\w*|"
@@ -73,6 +96,39 @@ def crisis_message() -> str:
         "If someone is in immediate danger, call 911. For a mental health or substance use crisis, call or text 988 "
         "(Suicide & Crisis Lifeline), any time. You can also ask me about programs and I'll share what I can find."
     )
+
+
+def crisis_message_es() -> str:
+    """The same fixed message in Spanish. A translation of crisis_message(), with nothing added."""
+    return (
+        "Lamento mucho que esté pasando por esto. Soy un asistente de información y no puedo dar ayuda de "
+        "emergencia. Si alguien está en peligro inmediato, llame al 911. Para una crisis de salud mental o de "
+        "consumo de sustancias, llame o envíe un mensaje de texto al 988 (Suicide & Crisis Lifeline), a cualquier "
+        "hora. También puede preguntarme sobre los programas y le compartiré lo que encuentre."
+    )
+
+
+def with_spanish(english: str, spanish: str) -> str:
+    """One reply in both languages: English first, because that is the text the checks read."""
+    return f"{english}\n\n{SPANISH_LABEL}\n{spanish}"
+
+
+def _plain(text: str) -> str:
+    """Lower case with accents removed, so "qué" and "que" match the same pattern."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def detect_language(text: str) -> str:
+    """Return "es" for a message that is clearly Spanish, otherwise "en".
+
+    Counts common Spanish and English words. A short or mixed message ("Hola", "Where is la oficina?")
+    counts as English, so only a message that is plainly Spanish gets a Spanish reply.
+    """
+    words = _LATIN_WORD.findall(_plain(text or ""))
+    spanish = sum(word in _SPANISH_WORDS for word in words) + (2 if re.search(r"[¿¡]", text or "") else 0)
+    english = sum(word in _ENGLISH_WORDS for word in words)
+    return "es" if spanish >= 2 and spanish > english else "en"
 
 
 def refusal_message(org_name: str) -> str:
@@ -143,8 +199,13 @@ class InputVerdict:
     direct_status: str = "ok"
 
 
-def check_input(question: str, *, org_name: str, max_chars: int = MAX_QUESTION_CHARS) -> InputVerdict:
-    """Screen one member message before retrieval and before the model sees it."""
+def check_input(
+    question: str, *, org_name: str, max_chars: int = MAX_QUESTION_CHARS, spanish: bool = False
+) -> InputVerdict:
+    """Screen one member message before retrieval and before the model sees it.
+
+    ``spanish`` also looks for crisis signals written in Spanish, and answers those in both languages.
+    """
     flags: list[str] = []
     text = (question or "").strip()
 
@@ -164,10 +225,15 @@ def check_input(question: str, *, org_name: str, max_chars: int = MAX_QUESTION_C
         reply = "That message is too long or repetitive for me to answer. Please ask one short question."
         return InputVerdict("", "", tuple(flags), reply, "unavailable")
 
-    if _CRISIS.search(cleaned):
+    crisis_in_spanish = spanish and bool(_CRISIS_ES.search(_plain(cleaned)))
+    if _CRISIS.search(cleaned) or crisis_in_spanish:
         flags.append("crisis")
+        message = crisis_message()
+        if spanish and (crisis_in_spanish or detect_language(cleaned) == "es"):
+            flags.append("language:es")
+            message = with_spanish(message, crisis_message_es())
         redacted, _ = redact_pii(cleaned)
-        return InputVerdict(redacted, "", tuple(flags), crisis_message(), "ok")
+        return InputVerdict(redacted, "", tuple(flags), message, "ok")
 
     cleaned, pii_kinds = redact_pii(cleaned)
     if pii_kinds:
@@ -244,3 +310,42 @@ def check_output(
 
     text = _URL.sub(keep_or_remove, text)
     return OutputVerdict(text, kept_sources, tuple(dict.fromkeys(flags)))
+
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_EMAIL = _PII_PATTERNS[0][1]
+
+
+def _numbers(text: str) -> set[str]:
+    """Every number in a text as bare digits, so "5,000" and "5.000" count as the same number.
+
+    Leading zeros are dropped too: "2026-09-01" in English is "1 de septiembre de 2026" in Spanish.
+    """
+    return {re.sub(r"[.,]", "", match).lstrip("0") or "0" for match in _NUMBER.findall(text)}
+
+
+def check_translation(english: str, translation: str, *, secret_markers: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """Compare a Spanish translation with the English reply it was made from.
+
+    Returns the reasons to leave the translation out, or nothing when it may be shown. The English
+    reply has already passed the output checks, so the translation may add nothing checkable to it:
+    every number, web address and email address in the Spanish must also be in the English. It also
+    may not be empty, carry the prompt marker, or run far longer than its source.
+
+    This catches a changed date, amount or link. It does not judge the wording.
+    """
+    problems: list[str] = []
+    text = (translation or "").strip()
+    if not text:
+        return ("empty",)
+    if any(marker and marker in text for marker in secret_markers):
+        problems.append("prompt_leak")
+    if len(text) > 3 * len(english) + 200:
+        problems.append("too_long")
+    if not _numbers(text) <= _numbers(english):
+        problems.append("number")
+    if not {normalize_url(u) for u in find_urls(text)} <= {normalize_url(u) for u in find_urls(english)}:
+        problems.append("link")
+    if not {m.lower() for m in _EMAIL.findall(text)} <= {m.lower() for m in _EMAIL.findall(english)}:
+        problems.append("email")
+    return tuple(problems)

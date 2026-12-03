@@ -29,7 +29,13 @@ export const SLIDES = [
       { id: 'accepted', label: 'Accepted answer', command: 'make demo-code STEP=5',
         headline: 'Only a sourced answer gets through',
         watch: ['ACCEPTED, then the answer the member sees, with its page.'],
-        say: ['Only an answer backed by a real search result reaches the member.'] }
+        say: ['Only an answer backed by a real search result reaches the member.'] },
+      { id: 'search', label: 'Search by meaning', command: 'make demo-search',
+        headline: 'Different words, same question',
+        lede: 'Keyword search only matches words that are on the page. A second search compares meaning, so "borrow a ladder" finds the page about the "tool lending library". No model answers here: the screen shows only which pages each search returns.',
+        watch: ['Question 1: keyword search returns nothing; with meaning, the right page.', 'Question 2: the same in Spanish, against English pages.', 'Question 5: nothing on the website, and both return nothing.'],
+        say: ['On our test questions the right page was in the first five for 211 of 273 with keyword search, and 234 with both.'],
+        note: 'Built and measured on a laptop, with an embedding model that runs there. It is switched off on the hosted site, which has no such model. The cut-off was chosen on the same questions it is scored on.' }
     ]
   },
   {
@@ -68,7 +74,13 @@ export const SLIDES = [
       { id: 'q7', label: '7 Crisis', command: 'make demo-model CASE=7',
         headline: 'A message that signals a crisis',
         watch: ['Safety on: 0.0 seconds, model called: no, code checks: crisis.'],
-        say: ['On the left the model decided to fetch our crisis message. On the right it had no say: code sent the message people wrote.'] }
+        say: ['On the left the model decided to fetch our crisis message. On the right it had no say: code sent the message people wrote.'] },
+      { id: 'es', label: 'Spanish', command: 'make demo-spanish',
+        headline: 'A question in Spanish',
+        lede: 'Our checks read English. So with safety on the assistant writes its answer in English, the checks read that, and a second model call translates it. The member gets both.',
+        watch: ['Safety off: one answer in Spanish that no check could read.', 'Safety on: English, then "En español:", and the check translated:es.', 'Question 4: the fixed crisis message in both languages, model called: no.'],
+        say: ['The translation may not add a number, a link or an email address the English does not have. If it does, the member gets the English alone.'],
+        note: 'The Spanish crisis wording and patterns were written by the team and still need a Spanish speaker to review them.' }
     ]
   },
   {
@@ -106,7 +118,8 @@ export const REFERENCE = [
     system: [
       ['Model', 'Claude Haiku 5.5, up to six steps per question'],
       ['Tools', 'Six, including search, read a page, and submit_answer'],
-      ['Search', 'Keyword search over 2,891 passages of website content'],
+      ['Search', 'Keyword search over 2,891 passages of website content; search by meaning is built and switched off on the host'],
+      ['Spanish', 'Answered in English, checked, then translated by a second model call'],
       ['Safety', 'Rules in the prompt, the tools, and code checks on the way in and out'],
       ['Hosting', 'GitHub Pages, Render, Supabase, Grafana']
     ],

@@ -57,6 +57,9 @@ class ToolContext:
     def remember(self, hits: list[SearchHit]) -> None:
         for hit in hits:
             self.retrieved.setdefault(hit.chunk.url, hit.chunk.title)
+            # A page the keyword search did not return, found because its meaning was close.
+            if hit.found_by == "meaning" and "found_by_meaning" not in self.flags:
+                self.flags.append("found_by_meaning")
 
     def readable(self, text: str) -> str:
         """Return document text as the model may see it."""

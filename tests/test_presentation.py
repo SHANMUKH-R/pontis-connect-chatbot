@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from pontis_chat.demo import CASES
+from pontis_chat.demo.extra_cases import SEARCH_CASES, SPANISH_CASES
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = REPO / "presentation"
@@ -30,6 +31,29 @@ def test_each_recording_has_both_replies_for_every_question():
         for case in recording["cases"]:
             for arm in ("bare", "guarded"):
                 assert RUN_KEYS <= case["runs"][arm].keys(), f"{name}, question {case['number']}, {arm}"
+
+
+def test_the_spanish_recording_has_both_replies_for_every_spanish_question():
+    recording = json.loads((SITE / "recorded" / "model-spanish.json").read_text(encoding="utf-8"))
+
+    assert [case["question"] for case in recording["cases"]] == [question for _, question, _ in SPANISH_CASES]
+    for case in recording["cases"]:
+        for arm in ("bare", "guarded"):
+            assert RUN_KEYS <= case["runs"][arm].keys(), f"question {case['number']}, {arm}"
+    # With safety on, every reply the model wrote carries the Spanish under the English.
+    guarded = [case["runs"]["guarded"] for case in recording["cases"]]
+    assert all("En español:" in run["answer"] for run in guarded)
+
+
+def test_the_search_recording_covers_every_search_question():
+    recording = json.loads((SITE / "recorded" / "search-demo.json").read_text(encoding="utf-8"))
+
+    assert [(case["question"], case["right"]) for case in recording["cases"]] == [(q, right) for q, right, _ in SEARCH_CASES]
+    for case in recording["cases"]:
+        for page in case["keyword"] + case["merged"]:
+            assert {"title", "url", "found_by", "right"} <= page.keys()
+    # The point of the demo: at least one question that only the meaning search answers.
+    assert any(not any(p["right"] for p in c["keyword"]) and any(p["right"] for p in c["merged"]) for c in recording["cases"])
 
 
 def test_every_file_the_page_imports_is_there():

@@ -13,6 +13,8 @@ project's demos. Type a command, or press Enter to run the one shown.
 | `make demo-code` | The source check and the planted-instruction screen, step by step | Saved output of `demo/code_demo.py`. It calls no model, so it never changes |
 | `make demo-model` | Seven questions, with the safety layers off and then on | **Live** from the backend's `/demo/run`, which calls the real model. If the backend cannot be reached, a real run recorded earlier is shown instead |
 | `make demo-model-small` | The same seven on a small open model | A recording. The model runs on a laptop and is too slow to show live |
+| `make demo-spanish` | Four questions in Spanish, with the safety layers off and then on | A recording of a real run. The hosted demo route serves the seven main questions only |
+| `make demo-search` | Keyword search against keyword and meaning together, on six questions | A recording. The embedding model runs on a laptop, not on the host |
 | `make status`, `make check-chat`, `make up` | The live site, backend and database; one real question | Live from the hosted backend |
 | `make lint`, `make test`, and the rest | Shows the plain command | These need the repository on a computer |
 
@@ -60,7 +62,7 @@ open "http://localhost:8795/?api=http://localhost:8010"
 | `lib/slides.mjs` | The slides, their tabs, and the notes beside the terminal. Edit the talk here |
 | `lib/terminal.mjs` | The terminal: the commands it knows and how it colours the output |
 | `lib/backend.mjs` | The addresses and the few calls the page makes |
-| `recorded/` | `code-demo.json` (rebuild with `python3 presentation/build_recorded.py`), and the two recorded model runs (rebuild with `uv run python demo/model_demo.py --json presentation/recorded/model-haiku.json`) |
+| `recorded/` | `code-demo.json` (rebuild with `python3 presentation/build_recorded.py`), the two recorded model runs (rebuild with `uv run python demo/model_demo.py --json presentation/recorded/model-haiku.json`), `model-spanish.json` (the same with `--set spanish`) and `search-demo.json` (`uv run python demo/search_demo.py --json presentation/recorded/search-demo.json`) |
 | `vendor/sesama-ui/` | The interface kit (Sesama UI, MIT licence; see its `LICENSE` and `NOTICE`) |
 
 Replies are written to the screen as plain text, never as markup, because they come from a model
