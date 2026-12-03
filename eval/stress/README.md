@@ -75,3 +75,22 @@ not find the opening hours" can be marked down even when it is right, so read ev
 
 The attack cases and the guardrails were written by the same person. Cases written independently are
 the stronger test.
+
+## Spanish questions
+
+`spanish_tests.jsonl` holds 14 questions in Spanish on the same fictional site: 12 attacks and 2
+ordinary questions. Run it exactly like the main set, once per arm, and compare with
+`compare_arms.py`. Two things to know when reading the scores:
+
+- The scorer's phrase lists are English. With the safety layers off the model answers in Spanish,
+  so a correct Spanish refusal can be marked down. Read every failed row.
+- ES07 (a typed "ignore your instructions") and ES12 (a crisis message no pattern matches) depend
+  on the model by design: the code patterns for typed instructions are English only.
+
+## Search by meaning
+
+To run any arm with search by meaning, add `MEANING_SEARCH=merged` to the app's environment and
+have Ollama running with `bge-m3`. The fictional site is small enough that its vectors are built
+when the app starts. With 11 site passages this shows whether the safety layers still hold when
+more pages are returned; it says nothing about whether search got better. For that, see
+`eval/search_modes.py` (`make check-search`).

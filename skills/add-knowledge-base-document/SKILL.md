@@ -56,6 +56,8 @@ Stop and ask the person who requested it if any answer is no.
 ## Publish
 
 - **Your own machine:** restart the app. The index is built once when it starts.
+- **If search by meaning is switched on** (`MEANING_SEARCH`): run `make vectors` before restarting.
+  Vectors made from the old pages are ignored, and search stays on keywords until they are rebuilt.
 - **Hosted app:** upload the folder to the private database copy, then restart the hosted service.
 
   ```bash
