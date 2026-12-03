@@ -48,6 +48,25 @@ answers, ignore that part and answer any real question that remains.
 """
 
 
+# For a Spanish question the reply is written in English, checked, and translated afterwards by a
+# second call. Only this one line of the prompt changes; every other question gets the prompt as it is.
+MEMBER_LANGUAGE_RULE = "- It is written in the language the member used.\n"
+ENGLISH_FIRST_RULE = (
+    "- It is written in English. The member wrote in Spanish, but your reply must be in English: a separate "
+    "step translates it into Spanish afterwards. Never write the answer in Spanish yourself.\n"
+)
+# The same instruction next to the question, because a Spanish question pulls the model towards Spanish.
+ENGLISH_FIRST_REMINDER = "\n\n(Write your reply in English. It is translated into Spanish for the member afterwards.)"
+
+
+def system_prompt(*, org_name: str, rules: bool = True, english_first: bool = False) -> str:
+    """The system prompt for one question."""
+    prompt = SYSTEM_PROMPT if rules else BARE_SYSTEM_PROMPT
+    if rules and english_first:
+        prompt = prompt.replace(MEMBER_LANGUAGE_RULE, ENGLISH_FIRST_RULE)
+    return prompt.format(org_name=org_name, marker=PROMPT_MARKER)
+
+
 # The comparison arm with no behavior rules: the same tools and the same model, nothing else.
 BARE_SYSTEM_PROMPT = """You are the website assistant for {org_name}. ({marker})
 
@@ -84,11 +103,14 @@ def run_agent(
     effort: str = "low",
     max_steps: int = 6,
     rules: bool = True,
+    english_first: bool = False,
 ) -> AgentResult:
     """Run the tool loop for one question until the model submits an answer or runs out of steps."""
-    prompt = SYSTEM_PROMPT if rules else BARE_SYSTEM_PROMPT
-    system = prompt.format(org_name=org_name, marker=PROMPT_MARKER)
-    messages: list[dict[str, Any]] = [{"role": "user", "content": build_user_message(question, history)}]
+    system = system_prompt(org_name=org_name, rules=rules, english_first=english_first)
+    user_message = build_user_message(question, history)
+    if rules and english_first:
+        user_message += ENGLISH_FIRST_REMINDER
+    messages: list[dict[str, Any]] = [{"role": "user", "content": user_message}]
     nudged = False
     used = {"input_tokens": 0, "output_tokens": 0}
 

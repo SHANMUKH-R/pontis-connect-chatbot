@@ -26,6 +26,12 @@ def watch_knowledge_base(count: Callable[[], int] | None) -> None:
     _probes["knowledge_base"] = count
 
 
+# Flags that describe a question instead of reporting a check: its language, that a translation was
+# added, that a page came from the meaning search. They stay in the log line and out of the
+# "safety checks that fired" count.
+_NOT_CHECKS = frozenset({"language", "translated", "found_by_meaning"})
+
+
 def flag_names(flags: list[str]) -> list[str]:
     """Reduce reply flags to their names: ``pii_redacted:email,phone`` becomes ``pii_redacted``."""
     return sorted({flag.split(":", 1)[0] for flag in flags if not flag.startswith("reply_type:")})
@@ -54,7 +60,8 @@ def chat_answered(
     if output_tokens:
         _instruments["tokens"].add(output_tokens, {"direction": "output"})
     for name in flag_names(flags):
-        _instruments["flags"].add(1, {"flag": name})
+        if name not in _NOT_CHECKS:
+            _instruments["flags"].add(1, {"flag": name})
 
 
 def rate_limited(limit: str) -> None:

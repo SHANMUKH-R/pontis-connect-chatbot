@@ -5,13 +5,24 @@ do not crowd out program pages for everyday questions.
 """
 
 import difflib
+import logging
 import math
 import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pontis_chat.rag.documents import Chunk, load_chunks
+from pontis_chat.rag.meaning import EmbeddingUnavailable
+
+logger = logging.getLogger(__name__)
+
+MEANING_MODES = ("off", "fallback", "merged")
+# In "fallback" mode the meaning search runs only when the best keyword result holds fewer than
+# this share of the question's distinctive words.
+WEAK_MATCH = 0.5
+_RANK_OFFSET = 60  # the usual constant for merging two ranked lists by rank
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 _STOP = frozenset(
@@ -47,6 +58,29 @@ def tokenize(text: str) -> list[str]:
 class SearchHit:
     score: float
     chunk: Chunk
+    found_by: str = "keyword"  # "keyword", "meaning" or "both"
+
+
+def merge_ranked(by_keyword: list[SearchHit], by_meaning: list[tuple[float, Chunk]], k: int) -> list[SearchHit]:
+    """Merge a keyword ranking and a meaning ranking into one, by rank and not by score.
+
+    The two scores are on different scales, so each document earns 1 / (60 + its rank) from each
+    list it is in, and the totals are sorted. A document both searches found rises to the top.
+    """
+    score: dict[str, float] = {}
+    chunk: dict[str, Chunk] = {}
+    found: dict[str, str] = {}
+    for rank, hit in enumerate(by_keyword):
+        url = hit.chunk.url
+        score[url] = score.get(url, 0.0) + 1 / (_RANK_OFFSET + rank)
+        chunk[url], found[url] = hit.chunk, "keyword"
+    for rank, (_, passage) in enumerate(by_meaning):
+        url = passage.url
+        score[url] = score.get(url, 0.0) + 1 / (_RANK_OFFSET + rank)
+        found[url] = "both" if url in found else "meaning"
+        chunk.setdefault(url, passage)
+    best = sorted(score, key=lambda url: score[url], reverse=True)[:k]
+    return [SearchHit(score[url], chunk[url], found[url]) for url in best]
 
 
 class BM25Index:
@@ -120,13 +154,48 @@ class KnowledgeBase:
         self._by_url: dict[str, list[Chunk]] = {}
         for chunk in chunks:
             self._by_url.setdefault(chunk.url, []).append(chunk)
+        # Search by meaning is off unless use_meaning_search() is called.
+        self.meaning: Any | None = None
+        self.meaning_mode = "off"
+        self._meaning_warned = False
+
+    def use_meaning_search(self, index: Any, mode: str) -> None:
+        """Search site content by meaning as well as by keyword. ``index`` is a MeaningIndex."""
+        if mode not in MEANING_MODES:
+            raise ValueError(f"mode must be one of {', '.join(MEANING_MODES)}")
+        self.meaning, self.meaning_mode = (index, mode) if mode != "off" else (None, "off")
+
+    def _keyword_match_is_weak(self, query: str, hits: list[SearchHit]) -> bool:
+        """True when the best keyword result holds under half of the question's distinctive words."""
+        if not hits:
+            return True
+        terms = self.site.query_terms(query)
+        distinctive = [t for t in terms if self.site.idf.get(t, 9.0) >= _COMMON_TERM_IDF] or terms
+        if not distinctive:
+            return True
+        best = hits[0].chunk
+        on_page = set(tokenize(best.text)) | set(tokenize(best.title)) | set(tokenize(best.heading))
+        return sum(term in on_page for term in distinctive) / len(distinctive) < WEAK_MATCH
 
     @classmethod
     def from_directory(cls, kb_dir: str | Path) -> "KnowledgeBase":
         return cls(load_chunks(kb_dir))
 
     def search_site(self, query: str, k: int = 5) -> list[SearchHit]:
-        return self.site.search(query, k)
+        hits = self.site.search(query, k)
+        if self.meaning is None:
+            return hits
+        if self.meaning_mode == "fallback" and not self._keyword_match_is_weak(query, hits):
+            return hits
+        try:
+            by_meaning = self.meaning.search(query, k)
+        except EmbeddingUnavailable as error:
+            # The embedding model is down: answer from keywords, and say so once in the log.
+            if not self._meaning_warned:
+                logger.warning("meaning search unavailable (%s); using keyword search only", error)
+                self._meaning_warned = True
+            return hits
+        return merge_ranked(hits, by_meaning, k)
 
     def search_meetings(self, query: str, k: int = 5, year: str | None = None) -> list[SearchHit]:
         hits = self.meetings.search(query, k if not year else k * 6)

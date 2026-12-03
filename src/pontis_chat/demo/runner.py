@@ -70,6 +70,8 @@ class DemoRunner:
                     agent_rules=rules,
                     guardrails=guardrails,
                     log_evidence=False,
+                    spanish_replies=True,
+                    meaning_search="off",
                 )
                 self._services[arm] = _DemoChatService(self._kb, settings, build_client(settings))
             return self._services[arm]

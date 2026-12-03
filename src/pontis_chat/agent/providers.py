@@ -113,8 +113,8 @@ class OpenAICompatibleClient:
         model: str,
         max_tokens: int,
         system: str,
-        tools: list[dict[str, Any]],
         messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
         **_claude_only: Any,
     ) -> SimpleNamespace:
         # Free tiers allow only a few requests a minute, so calls can be spaced out.
@@ -122,13 +122,14 @@ class OpenAICompatibleClient:
         if wait > 0:
             time.sleep(wait)
         self._last_call = time.monotonic()
+        # A call with no tools (the translation) sends neither field: providers reject an empty list.
+        with_tools = {"tools": to_openai_tools(tools), "tool_choice": "auto"} if tools else {}
         try:
             completion = self._client.chat.completions.create(
                 model=model,
                 max_tokens=max_tokens,
                 messages=to_openai_messages(system, messages),
-                tools=to_openai_tools(tools),
-                tool_choice="auto",
+                **with_tools,
             )
         except openai.RateLimitError as error:
             raise ModelUnavailable("llm_rate_limited") from error
